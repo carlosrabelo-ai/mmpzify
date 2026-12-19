@@ -22,11 +22,12 @@ func totalTicks(played []playedRow) int {
 	return ((total + barTicks - 1) / barTicks) * barTicks
 }
 
-func buildEvents(project *tracker.Project, played []playedRow, total int, opts Options) ([]tracker.ChannelPlan, []diag.Diagnostic, []tracker.Pair, []tracker.TrackAutomation) {
+func buildEvents(project *tracker.Project, played []playedRow, total int, opts Options) ([]tracker.ChannelPlan, []diag.Diagnostic, []tracker.Pair, []tracker.TrackAutomation, []tracker.SampleVariant) {
 	channels := make([]tracker.ChannelPlan, project.Channels)
 	states := make([]channelState, project.Channels)
 	noteIndexes := make([]int, project.Channels)
 	automation := newAutomationBuilder()
+	variants := newVariantBuilder(opts.MaxSampleVariants)
 	for i := range channels {
 		channels[i].Index = i
 		states[i] = newChannelState(i)
@@ -72,7 +73,41 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 			}
 
 			madeNote := false
-			if cell.Note != 0 {
+			dropOffsetNote := false
+			noteOffset := 0
+			if cell.Effect == 0x9 && cell.Param != 0 {
+				if cell.Note == 0 {
+					diagnostics = append(diagnostics, diag.Diagnostic{
+						Code:     "W_SAMPLE_OFFSET_IGNORED",
+						Severity: diag.Warning,
+						Message:  fmt.Sprintf("sample offset %02X has no note", cell.Param),
+						Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
+					})
+				} else {
+					sampleIndex := cell.Instrument
+					if sampleIndex == 0 {
+						sampleIndex = state.sample
+					}
+					if sampleIndex > 0 && sampleIndex < len(project.Samples) {
+						offsetBytes := sampleOffsetBytes(cell.Param)
+						variant, offsetDiagnostics := sampleOffsetVariant(&project.Samples[sampleIndex], offsetBytes)
+						diagnostics = append(diagnostics, offsetDiagnostics...)
+						if variant == nil {
+							dropOffsetNote = true
+						} else if ok, limited := variants.add(channel, sampleIndex, offsetBytes, variant); ok {
+							noteOffset = offsetBytes
+						} else if limited {
+							diagnostics = append(diagnostics, diag.Diagnostic{
+								Code:     "W_SAMPLE_VARIANT_LIMIT",
+								Severity: diag.Warning,
+								Message:  fmt.Sprintf("sample %d offset %d ignored (limit %d)", sampleIndex, offsetBytes, variants.limit),
+								Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel, Sample: sampleIndex},
+							})
+						}
+					}
+				}
+			}
+			if cell.Note != 0 && !dropOffsetNote {
 				notePeriod := cell.Note
 				skipNote := false
 				if cell.Effect == 0x3 || cell.Effect == 0x5 {
@@ -87,6 +122,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, notePeriod, row.Tick, patternIndex, row.Row)
 					diagnostics = append(diagnostics, noteDiagnostics...)
 					if ok {
+						event.Offset = noteOffset
 						channels[channel].Events = append(channels[channel].Events, event)
 						noteIndexes[channel] = len(channels[channel].Events) - 1
 						pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
@@ -240,7 +276,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 		}
 		return pairs[i].Offset < pairs[j].Offset
 	})
-	return channels, diagnostics, pairs, automation.build()
+	return channels, diagnostics, pairs, automation.build(), variants.build()
 }
 
 func makeNoteEvent(project *tracker.Project, state *channelState, sample, period, tick, patternIndex, row int) (tracker.Event, bool, []diag.Diagnostic) {
