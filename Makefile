@@ -2,7 +2,7 @@ MAKEFLAGS += --no-print-directory
 
 .DEFAULT_GOAL := help
 
-.PHONY: build clean fmt fmt-check help lint test
+.PHONY: build clean fmt fmt-check help lint quality test
 
 help: ## Show available targets
 	@echo "mmpzify - Available targets"
@@ -25,6 +25,9 @@ fmt: ## Format Go sources
 
 fmt-check: ## Fail if gofmt reports an unformatted Go file
 	@./.make/fmt-check.sh
+
+quality: ## Run formatting, vet, and tests
+	@./.make/quality.sh
 
 clean: ## Remove build and test artifacts
 	@./.make/clean.sh
