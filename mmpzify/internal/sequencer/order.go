@@ -23,6 +23,11 @@ type playedRow struct {
 	Speed     int
 }
 
+type loopState struct {
+	startRow int
+	count    int
+}
+
 func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.Diagnostic) {
 	if project == nil || project.SongLength == 0 {
 		return nil, nil
@@ -38,7 +43,12 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 	orderIndex := 0
 	row := 0
 	globalRow := 0
+	lastOrder := -1
 	visited := make(map[[2]int]struct{})
+	loops := make([]loopState, project.Channels)
+	for i := range loops {
+		loops[i].startRow = -1
+	}
 
 	for {
 		if globalRow >= maxRows {
@@ -52,6 +62,12 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 		}
 		if orderIndex >= project.SongLength {
 			return played, diagnostics
+		}
+		if orderIndex != lastOrder {
+			for i := range loops {
+				loops[i] = loopState{startRow: -1}
+			}
+			lastOrder = orderIndex
 		}
 
 		patternIndex := project.Orders[orderIndex]
@@ -90,7 +106,7 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 		})
 		visited[[2]int{orderIndex, row}] = struct{}{}
 
-		nextOrder, nextRow, jump, stop, rowDiagnostics := rowJump(project, pattern, row, orderIndex, opts)
+		nextOrder, nextRow, jump, stop, rowDiagnostics := rowJump(project, pattern, row, orderIndex, opts, loops)
 		diagnostics = append(diagnostics, rowDiagnostics...)
 		globalRow++
 		if stop {
@@ -135,7 +151,7 @@ func hasPositionJump(project *tracker.Project, pattern tracker.Pattern, row int)
 	return false
 }
 
-func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex int, opts Options) (int, int, bool, bool, []diag.Diagnostic) {
+func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex int, opts Options, loops []loopState) (int, int, bool, bool, []diag.Diagnostic) {
 	var bParam, dParam int
 	bCount, dCount := 0, 0
 	for channel := 0; channel < project.Channels; channel++ {
@@ -171,6 +187,27 @@ func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex 
 	hasB := bCount > 0
 	hasD := dCount > 0
 	if !hasB && !hasD {
+		for channel := 0; channel < project.Channels; channel++ {
+			index := row*project.Channels + channel
+			if index >= len(pattern.Cells) {
+				break
+			}
+			cell := pattern.Cells[index]
+			if cell.Effect != 0xE {
+				continue
+			}
+			switch {
+			case cell.Param == 0x60:
+				if loops[channel].startRow != row {
+					loops[channel] = loopState{startRow: row}
+				}
+			case cell.Param > 0x60 && cell.Param <= 0x6F && loops[channel].startRow >= 0:
+				if loops[channel].count < cell.Param-0x60 {
+					loops[channel].count++
+					return orderIndex, loops[channel].startRow, true, false, diagnostics
+				}
+			}
+		}
 		return 0, 0, false, false, diagnostics
 	}
 

@@ -165,6 +165,24 @@ func TestOrderOutOfBounds(t *testing.T) {
 	}
 }
 
+func TestJumpPrecedenceOverLoop(t *testing.T) {
+	project := orderProject([]int{0, 1}, 2, 2)
+	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xE, Param: 0x60}
+	project.Patterns[0].Cells[2*2] = tracker.Cell{Effect: 0xE, Param: 0x62}
+	project.Patterns[0].Cells[2*2+1] = tracker.Cell{Effect: 0xB, Param: 1}
+
+	played, diagnostics := simulateOrder(project, Options{})
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", diagnostics)
+	}
+	if len(played) != 67 {
+		t.Fatalf("played rows = %d, want 67", len(played))
+	}
+	if played[3].Order != 1 || played[3].Row != 0 {
+		t.Fatalf("row 3 = %+v, want order 1 row 0", played[3])
+	}
+}
+
 func orderProject(orders []int, patternCount, channels int) *tracker.Project {
 	patterns := make([]tracker.Pattern, patternCount)
 	for i := range patterns {
