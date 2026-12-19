@@ -27,3 +27,54 @@ func TestVersion(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
 }
+
+func TestHelp(t *testing.T) {
+	const wantHelp = `Usage: mmpzify <command> [options]
+
+Commands:
+  inspect <file>       Print MOD header and sample summary
+  plan <file>          Print flattened order, tempo, and events
+  convert <file>       Convert a MOD file to .mmp
+  --version            Print version
+  --help               Print this help
+
+Options:
+  --output, -o <path>      Output .mmp path (default: <input stem>.mmp beside input)
+  --sample-dir <dir>       External WAV directory (default: <output stem>.samples)
+  --wav-rate <hz>          Override external WAV sample rate (0 = sample rate)
+  --interp 0|1|2           AFP interpolation mode (default: 1)
+  --assume-channels N      Override MOD channel count (1..32)
+  --dxx-wrap               Wrap Dxx on the last order to order 0
+  --max-rows N             Sequencer row safety limit (default: 1000000)
+  --strict                 Promote warnings to errors
+  --json                   Print machine-readable output
+  --overwrite              Replace an existing output or sample file
+
+Examples:
+  mmpzify inspect song.mod
+  mmpzify plan song.mod
+  mmpzify convert song.mod
+  mmpzify convert song.mod --output build/song.mmp
+`
+
+	if got := HelpText(); got != wantHelp {
+		t.Fatalf("HelpText() = %q, want %q", got, wantHelp)
+	}
+	if got := HelpText(); got != wantHelp {
+		t.Fatalf("repeated HelpText() = %q, want %q", got, wantHelp)
+	}
+
+	for _, args := range [][]string{{"--help"}, {}} {
+		var stdout, stderr bytes.Buffer
+		code := run(args, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("run(%v) = %d, want 0", args, code)
+		}
+		if stdout.String() != wantHelp {
+			t.Fatalf("run(%v) stdout = %q, want help text", args, stdout.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("run(%v) stderr = %q, want empty", args, stderr.String())
+		}
+	}
+}
