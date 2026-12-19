@@ -2,6 +2,7 @@ package sequencer
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
@@ -25,10 +26,11 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 				Message: "E0x filter is not supported", Context: context,
 			}}
 		case 0x3:
-			return nil, []diag.Diagnostic{{
-				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
-				Message: "E3x glissando is not supported", Context: context,
-			}}
+			state.glissando = param&0x0F != 0
+			if !state.glissando {
+				state.slidePeriod = 0
+			}
+			return nil, nil
 		case 0x4:
 			waveform := param & 0x0F
 			if waveform >= 1 && waveform <= 3 {
@@ -80,6 +82,23 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 		target := toneTarget(cellPeriod, state)
 		if target == 0 || effective == 0 {
 			return nil, nil
+		}
+		if state.glissando {
+			slide := state.slidePeriod
+			if slide == 0 {
+				slide = state.period
+			}
+			period := state.period
+			points := make([]pitchTick, 0, speed)
+			points = append(points, pitchTick{Tick: 0, Period: period})
+			for tick := 1; tick < speed; tick++ {
+				slide = toneSlide(slide, target, effective)
+				period = snapGlissandoPeriod(slide)
+				points = append(points, pitchTick{Tick: tick, Period: period})
+			}
+			state.slidePeriod = slide
+			state.period = period
+			return points, nil
 		}
 		period := state.period
 		points := make([]pitchTick, 0, speed)
@@ -141,6 +160,13 @@ func effectParam(state *channelState, effect, param int) int {
 
 func detuneForPeriod(period, key int) float64 {
 	return pitchFromPeriod(period) - float64(key)
+}
+
+func snapGlissandoPeriod(period int) int {
+	rawPitch := pitchFromPeriod(period)
+	snappedKey := int(math.Round(rawPitch))
+	snapped := int(math.Round(float64(tracker.ReferencePeriod) * math.Pow(2, float64(tracker.KeyOffset-snappedKey)/12.0)))
+	return clampPeriod(snapped)
 }
 
 func ensureDetuneStart(event *tracker.Event) {

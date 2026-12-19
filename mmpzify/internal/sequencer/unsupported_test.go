@@ -18,11 +18,14 @@ func TestE0xWarning(t *testing.T) {
 	}
 }
 
-func TestE3xWarning(t *testing.T) {
+func TestE3xNoLongerWarns(t *testing.T) {
 	state := unsupportedProject()
-	_, diagnostics := dispatchPitch(state, 0xE, 0x30, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_EFFECT_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want W_EFFECT_UNSUPPORTED", diagnostics)
+	_, diagnostics := dispatchPitch(state, 0xE, 0x31, 6, 0, 0, 0, 0)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v, want none for E3x", diagnostics)
+	}
+	if !state.glissando {
+		t.Fatal("glissando = false, want true after E31")
 	}
 }
 

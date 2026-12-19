@@ -34,6 +34,8 @@ type channelState struct {
 	detuneOffset float64
 	loopStartRow int
 	loopCount    int
+	glissando    bool
+	slidePeriod  int
 }
 
 func newChannelState(index int) channelState {

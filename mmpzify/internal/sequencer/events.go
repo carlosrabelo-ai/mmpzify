@@ -191,7 +191,11 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				diagnostics = append(diagnostics, pitchDiagnostics...)
 				if len(periods) > 0 && noteIndexes[channel] >= 0 {
 					event := &channels[channel].Events[noteIndexes[channel]]
-					applyPitchPoints(event, periods, row.Tick, rowTicks, speed, 1)
+					prog := 1
+					if state.glissando && (cell.Effect == 0x3 || cell.Effect == 0x5) {
+						prog = 0
+					}
+					applyPitchPoints(event, periods, row.Tick, rowTicks, speed, prog)
 				}
 			}
 
@@ -374,6 +378,7 @@ func makeNoteEvent(project *tracker.Project, state *channelState, sample, period
 
 	state.sample = sample
 	state.period = period
+	state.slidePeriod = 0
 	state.noteActive = true
 
 	key, detune, clamped := applyDetune(pitchFromPeriod(period) + state.detuneOffset)
