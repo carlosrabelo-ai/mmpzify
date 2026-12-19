@@ -1,0 +1,126 @@
+package lmms
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+)
+
+func layoutPlan() *tracker.Plan {
+	samples := make([]tracker.Sample, 3)
+	samples[1] = tracker.Sample{
+		Index: 1, Name: "bass", Length: 2, PCM: []byte{0, 1}, BitDepth: 8, Channels: 1, Rate: 44100, Volume: 64,
+	}
+	samples[2] = tracker.Sample{
+		Index: 2, Name: "snare", Length: 2, PCM: []byte{2, 3}, BitDepth: 8, Channels: 1, Rate: 44100, Volume: 64,
+	}
+	return &tracker.Plan{
+		Project: &tracker.Project{Channels: 4, Samples: samples},
+		UsedPairs: []tracker.Pair{
+			{Channel: 2, Sample: 2},
+			{Channel: 1, Sample: 2},
+			{Channel: 1, Sample: 1},
+			{Channel: 0, Sample: 1},
+		},
+		Channels: []tracker.ChannelPlan{
+			{Index: 0, Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1, Key: 57, Volume: 64, SampleVolume: 64, Duration: 12},
+			}},
+			{Index: 1, Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 1, Sample: 2, Key: 62, Volume: 64, SampleVolume: 64, Duration: 12},
+				{Kind: tracker.EventNoteOn, Tick: 12, Channel: 1, Sample: 1, Key: 60, Volume: 64, SampleVolume: 64, Duration: 12},
+				{Kind: tracker.EventNoteOn, Tick: 24, Channel: 1, Sample: 2, Key: 64, Volume: 64, SampleVolume: 64, Duration: 12},
+			}},
+			{Index: 2, Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 2, Sample: 2, Key: 65, Volume: 64, SampleVolume: 64, Duration: 12},
+			}},
+			{Index: 3, Events: nil},
+		},
+		TotalTicks: 192,
+	}
+}
+
+func TestTrackOrderByChannelSample(t *testing.T) {
+	plan := layoutPlan()
+	tracks, diagnostics := buildTracks(plan)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", diagnostics)
+	}
+	if len(tracks) != 4 {
+		t.Fatalf("tracks = %d, want 4", len(tracks))
+	}
+	want := []struct {
+		channel int
+		sample  int
+		name    string
+	}{
+		{channel: 0, sample: 1, name: "Channel 1"},
+		{channel: 1, sample: 1, name: "Channel 2 · S01"},
+		{channel: 1, sample: 2, name: "Channel 2 · S02"},
+		{channel: 2, sample: 2, name: "Channel 3"},
+	}
+	for i, expected := range want {
+		track := tracks[i]
+		if track.Channel != expected.channel || track.Sample != expected.sample || track.Name != expected.name {
+			t.Fatalf("track[%d] = channel %d sample %d name %q, want channel %d sample %d name %q",
+				i, track.Channel, track.Sample, track.Name, expected.channel, expected.sample, expected.name)
+		}
+	}
+
+	xml := exportTestTrack(t, plan, 1)
+	var last int
+	for _, name := range []string{
+		`name="Channel 1"`,
+		`name="Channel 2 · S01"`,
+		`name="Channel 2 · S02"`,
+		`name="Channel 3"`,
+	} {
+		index := strings.Index(xml, name)
+		if index < 0 {
+			t.Fatalf("XML missing %q\n%s", name, xml)
+		}
+		if index < last {
+			t.Fatalf("XML track order out of sequence at %q\n%s", name, xml)
+		}
+		last = index
+	}
+}
+
+func TestSingleSampleTrackName(t *testing.T) {
+	plan := layoutPlan()
+	tracks, _ := buildTracks(plan)
+	for _, track := range tracks {
+		switch track.Channel {
+		case 0:
+			if track.Name != "Channel 1" {
+				t.Fatalf("channel 0 track name = %q, want %q", track.Name, "Channel 1")
+			}
+		case 2:
+			if track.Name != "Channel 3" {
+				t.Fatalf("channel 2 track name = %q, want %q", track.Name, "Channel 3")
+			}
+		}
+	}
+}
+
+func TestMultiSampleTrackName(t *testing.T) {
+	plan := layoutPlan()
+	tracks, _ := buildTracks(plan)
+	var names []string
+	for _, track := range tracks {
+		if track.Channel == 1 {
+			names = append(names, track.Name)
+		}
+	}
+	if len(names) != 2 || names[0] != "Channel 2 · S01" || names[1] != "Channel 2 · S02" {
+		t.Fatalf("channel 1 track names = %v, want [Channel 2 · S01 Channel 2 · S02]", names)
+	}
+	xml := exportTestTrack(t, plan, 1)
+	if strings.Count(xml, "<track type=\"0\"") != 4 {
+		t.Fatalf("instrument track count = %d, want 4", strings.Count(xml, "<track type=\"0\""))
+	}
+	if !strings.Contains(xml, `<pattern type="1" name="Channel 2 · S01" pos="0" muted="0" steps="16"/>`) {
+		t.Fatalf("XML missing multi-sample pattern name\n%s", xml)
+	}
+}
