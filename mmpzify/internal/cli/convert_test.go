@@ -30,7 +30,8 @@ func TestConvertDefaultOutputBesideInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat(output) error = %v", err)
 	}
-	wantStdout := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 1\n"
+	sampleDir := strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+	wantStdout := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstruments: 1 external -> " + sampleDir + "\ninstrument tracks: 1\n"
 	if stdout.String() != wantStdout {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), wantStdout)
 	}
@@ -410,7 +411,8 @@ func TestConvertHumanSummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() error = %v", err)
 	}
-	want := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 1\n"
+	sampleDir := strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+	want := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstruments: 1 external -> " + sampleDir + "\ninstrument tracks: 1\n"
 	if stdout.String() != want {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 	}

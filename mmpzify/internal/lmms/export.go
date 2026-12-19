@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/wav"
 )
 
 const (
@@ -39,6 +40,25 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	tracks, _ := buildTracks(plan)
 	if _, err := validateNoteTracks(plan, tracks); err != nil {
 		return err
+	}
+	if err := os.MkdirAll(opts.SampleDir, 0o755); err != nil {
+		return err
+	}
+	instruments, _ := buildInstruments(plan)
+	written := make(map[string]struct{})
+	for _, inst := range instruments {
+		if inst.Data == nil {
+			continue
+		}
+		track := trackSpec{Sample: inst.Sample, Offset: inst.Offset}
+		path := externalWAVPath(opts, track)
+		if _, ok := written[path]; ok {
+			continue
+		}
+		if err := wav.Write(path, trimToLoop(*inst.Data), opts.WAVRate); err != nil {
+			return err
+		}
+		written[path] = struct{}{}
 	}
 
 	temp, err := os.CreateTemp("", "mmpzify-*.xml")

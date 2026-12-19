@@ -27,6 +27,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	output := ""
 	overwrite := false
 	interp := 1
+	sampleDir := ""
 	jsonOutput := false
 	strict := false
 	var parseOptions mod.Options
@@ -45,6 +46,13 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 			output = args[i]
 		case "--overwrite":
 			overwrite = true
+		case "--sample-dir":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "mmpzify: missing value for --sample-dir")
+				return 2
+			}
+			i++
+			sampleDir = args[i]
 		case "--json":
 			jsonOutput = true
 		case "--strict":
@@ -162,8 +170,14 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 
+	if sampleDir == "" {
+		sampleDir = strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+	}
+	sourceName := strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
 	exportOptions := lmms.ExportOptions{
 		OutputPath:  output,
+		SampleDir:   sampleDir,
+		SourceName:  sourceName,
 		Interp:      interp,
 		MaxXMLBytes: 512 << 20,
 		Overwrite:   overwrite,
@@ -197,7 +211,8 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	fmt.Fprintf(stdout, "convert: wrote %s (%d bytes, schema 1.2)\n", output, info.Size())
-	_, tracks := lmms.LayoutCounts(plan)
+	instruments, tracks := lmms.LayoutCounts(plan)
+	fmt.Fprintf(stdout, "instruments: %d external -> %s\n", instruments, sampleDir)
 	fmt.Fprintf(stdout, "instrument tracks: %d\n", tracks)
 	return 0
 }
