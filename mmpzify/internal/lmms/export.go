@@ -45,6 +45,10 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	if _, err := validateNoteTracks(plan, tracks); err != nil {
 		return err
 	}
+	layout, err := buildAutomationLayoutChecked(plan, tracks)
+	if err != nil {
+		return err
+	}
 	instruments, _ := buildInstruments(plan)
 	type wavTarget struct {
 		path   string
@@ -102,7 +106,7 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 		_ = writer.Close()
 		return err
 	}
-	if err := writeSchema12(writer, plan, opts, tracks); err != nil {
+	if err := writeSchema12(writer, plan, opts, tracks, layout); err != nil {
 		_ = writer.Close()
 		return err
 	}
@@ -117,7 +121,7 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	return WriteAtomic(opts.OutputPath, data)
 }
 
-func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, tracks []trackSpec) error {
+func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, tracks []trackSpec, layout map[[3]int]automationSpec) error {
 	if err := writer.OpenTag("lmms-project"); err != nil {
 		return err
 	}
@@ -188,7 +192,14 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	}
 
 	for _, track := range tracks {
-		if err := writeInstrumentTrack(writer, plan, opts, track); err != nil {
+		spec := layout[automationKey(track.Channel, track.Sample, track.Offset)]
+		if err := writeInstrumentTrack(writer, plan, opts, track, spec); err != nil {
+			return err
+		}
+		if err := writeAutomationTrack(writer, plan, track, spec.Amp, spec.AmpID, "amp"); err != nil {
+			return err
+		}
+		if err := writeAutomationTrack(writer, plan, track, spec.Pan, spec.PanID, "pan"); err != nil {
 			return err
 		}
 	}
@@ -207,7 +218,7 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	return writer.CloseTag()
 }
 
-func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions, track trackSpec) error {
+func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions, track trackSpec, spec automationSpec) error {
 	if err := writer.OpenTag("track"); err != nil {
 		return err
 	}
@@ -241,6 +252,9 @@ func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions
 		if err := writer.AttrInt(attr.name, attr.value); err != nil {
 			return err
 		}
+	}
+	if err := writePanModel(writer, spec); err != nil {
+		return err
 	}
 	if err := writer.OpenTag("instrument"); err != nil {
 		return err
@@ -282,6 +296,9 @@ func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions
 	if err := writer.AttrInt("interp", opts.Interp); err != nil {
 		return err
 	}
+	if err := writeAmpModel(writer, spec); err != nil {
+		return err
+	}
 	if err := writer.CloseTag(); err != nil {
 		return err
 	}
@@ -310,7 +327,7 @@ func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions
 	}
 	notes := trackNotes(plan, track)
 	for _, event := range notes {
-		if err := writeNoteElement(writer, plan, event); err != nil {
+		if err := writeNoteElement(writer, plan, event, spec.AmpID != 0, spec.PanID != 0); err != nil {
 			return err
 		}
 	}

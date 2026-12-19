@@ -90,7 +90,7 @@ func TestNoTrailingSilenceWhenEmpty(t *testing.T) {
 		if err := writer.OpenTag("root"); err != nil {
 			t.Fatalf("OpenTag() error = %v", err)
 		}
-		if err := writeInstrumentTrack(writer, plan, ExportOptions{Interp: 1}, track); err != nil {
+		if err := writeInstrumentTrack(writer, plan, ExportOptions{Interp: 1}, track, automationSpec{}); err != nil {
 			t.Fatalf("writeInstrumentTrack() error = %v", err)
 		}
 		if err := writer.CloseTag(); err != nil {

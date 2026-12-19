@@ -58,17 +58,25 @@ func clampNotePan(pan int) int {
 	return pan
 }
 
-func writeNoteElement(writer *Writer, plan *tracker.Plan, event tracker.Event) error {
+func writeNoteElement(writer *Writer, plan *tracker.Plan, event tracker.Event, ampAutomated, panAutomated bool) error {
 	if err := writer.OpenTag("note"); err != nil {
 		return err
 	}
 	if err := writer.AttrInt("key", clampNoteKey(event.Key)); err != nil {
 		return err
 	}
-	if err := writer.AttrInt("vol", noteVolume(event)); err != nil {
+	volume := noteVolume(event)
+	if ampAutomated {
+		volume = automatedNoteVolume(event)
+	}
+	if err := writer.AttrInt("vol", volume); err != nil {
 		return err
 	}
-	if err := writer.AttrInt("pan", clampNotePan(event.Pan)); err != nil {
+	pan := clampNotePan(event.Pan)
+	if panAutomated {
+		pan = 0
+	}
+	if err := writer.AttrInt("pan", pan); err != nil {
 		return err
 	}
 	if err := writer.AttrInt("len", noteDuration(event)); err != nil {
