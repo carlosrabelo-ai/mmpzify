@@ -2,6 +2,7 @@ package lmms
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,9 @@ import (
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/wav"
 )
+
+// ErrOutputExists indicates a target output or sample file already exists.
+var ErrOutputExists = errors.New("E_OUTPUT_EXISTS")
 
 const (
 	schema12Version = "1.0"
@@ -41,10 +45,12 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	if _, err := validateNoteTracks(plan, tracks); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(opts.SampleDir, 0o755); err != nil {
-		return err
-	}
 	instruments, _ := buildInstruments(plan)
+	type wavTarget struct {
+		path   string
+		sample tracker.Sample
+	}
+	var targets []wavTarget
 	written := make(map[string]struct{})
 	for _, inst := range instruments {
 		if inst.Data == nil {
@@ -55,10 +61,25 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 		if _, ok := written[path]; ok {
 			continue
 		}
-		if err := wav.Write(path, trimToLoop(*inst.Data), opts.WAVRate); err != nil {
+		written[path] = struct{}{}
+		targets = append(targets, wavTarget{path: path, sample: trimToLoop(*inst.Data)})
+	}
+	if !opts.Overwrite {
+		for _, target := range targets {
+			if _, err := os.Stat(target.path); err == nil {
+				return fmt.Errorf("%w: sample %s already exists", ErrOutputExists, target.path)
+			} else if !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	if err := os.MkdirAll(opts.SampleDir, 0o755); err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if err := wav.Write(target.path, target.sample, opts.WAVRate); err != nil {
 			return err
 		}
-		written[path] = struct{}{}
 	}
 
 	temp, err := os.CreateTemp("", "mmpzify-*.xml")

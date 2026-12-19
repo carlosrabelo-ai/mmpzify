@@ -28,6 +28,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	overwrite := false
 	interp := 1
 	sampleDir := ""
+	wavRate := 0
 	jsonOutput := false
 	strict := false
 	var parseOptions mod.Options
@@ -53,6 +54,18 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 			}
 			i++
 			sampleDir = args[i]
+		case "--wav-rate":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "mmpzify: missing value for --wav-rate")
+				return 2
+			}
+			i++
+			value, err := strconv.Atoi(args[i])
+			if err != nil || value < 0 {
+				fmt.Fprintf(stderr, "mmpzify: invalid value for --wav-rate: %s\n", args[i])
+				return 2
+			}
+			wavRate = value
 		case "--json":
 			jsonOutput = true
 		case "--strict":
@@ -178,6 +191,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		OutputPath:  output,
 		SampleDir:   sampleDir,
 		SourceName:  sourceName,
+		WAVRate:     wavRate,
 		Interp:      interp,
 		MaxXMLBytes: 512 << 20,
 		Overwrite:   overwrite,

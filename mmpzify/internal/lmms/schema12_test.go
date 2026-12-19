@@ -122,7 +122,7 @@ func TestSkeletonDeterminism(t *testing.T) {
 	secondPath := filepath.Join(dir, "second.mmp")
 	for _, path := range []string{firstPath, secondPath} {
 		if err := Export(plan, ExportOptions{
-			OutputPath: path, SampleDir: sampleDir, SourceName: "song", Interp: 1,
+			OutputPath: path, SampleDir: sampleDir, SourceName: "song", Interp: 1, Overwrite: true,
 		}); err != nil {
 			t.Fatalf("Export() error = %v", err)
 		}
