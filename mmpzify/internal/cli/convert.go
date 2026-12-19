@@ -133,15 +133,17 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	exitCode := 0
 	for _, input := range inputs {
-		if code := convertOne(
+		code := convertOne(
 			input, output, sampleDir, wavRate, interp, overwrite, jsonOutput, strict,
 			parseOptions, seqOptions, stdout, stderr,
-		); code != 0 {
-			return code
+		)
+		if code != 0 && exitCode == 0 {
+			exitCode = code
 		}
 	}
-	return 0
+	return exitCode
 }
 
 func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, interp int, overwrite, jsonOutput, strict bool, parseOptions mod.Options, seqOptions sequencer.Options, stdout, stderr io.Writer) int {

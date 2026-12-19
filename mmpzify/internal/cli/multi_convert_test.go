@@ -201,6 +201,155 @@ func TestMultipleInputsSampleDir(t *testing.T) {
 	}
 }
 
+func TestMultipleInputsContinueAfterFailure(t *testing.T) {
+	dir := t.TempDir()
+	valid := copyNamedFixture(t, dir, "one_sample.mod", "second.mod")
+	missing := filepath.Join(dir, "missing.mod")
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{missing, valid}, &stdout, &stderr); code != 3 {
+		t.Fatalf("runConvert() = %d, want 3; stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "missing.mod") {
+		t.Fatalf("stderr = %q, want missing input error", stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "convert: wrote "+filepath.Join(dir, "second.mmp")+" (") {
+		t.Fatalf("stdout = %q, want second conversion summary", stdout.String())
+	}
+	if strings.Contains(stdout.String(), "missing.mmp") {
+		t.Fatalf("stdout = %q, should not summarize failed input", stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "second.mmp")); err != nil {
+		t.Fatalf("Stat(second.mmp) error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "second.samples", "second_S01.wav")); err != nil {
+		t.Fatalf("Stat(second WAV) error = %v", err)
+	}
+
+	badMagicData, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "mod", "one_sample.mod"))
+	if err != nil {
+		t.Fatalf("ReadFile(one_sample) error = %v", err)
+	}
+	copy(badMagicData[0x438:0x43C], "ZZZZ")
+	badMagic := filepath.Join(dir, "badmagic.mod")
+	if err := os.WriteFile(badMagic, badMagicData, 0o644); err != nil {
+		t.Fatalf("WriteFile(badmagic) error = %v", err)
+	}
+	third := copyNamedFixture(t, dir, "one_sample.mod", "third.mod")
+	stdout.Reset()
+	stderr.Reset()
+	if code := runConvert([]string{badMagic, third}, &stdout, &stderr); code != 4 {
+		t.Fatalf("bad-magic runConvert() = %d, want 4; stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "E_BAD_MAGIC") {
+		t.Fatalf("stderr = %q, want E_BAD_MAGIC", stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "third.mmp")); err != nil {
+		t.Fatalf("Stat(third.mmp) error = %v", err)
+	}
+}
+
+func TestMultipleInputsFirstFailureExitCode(t *testing.T) {
+	dir := t.TempDir()
+	badData, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "mod", "one_sample.mod"))
+	if err != nil {
+		t.Fatalf("ReadFile(one_sample) error = %v", err)
+	}
+	copy(badData[0x438:0x43C], "ZZZZ")
+	badMagic := filepath.Join(dir, "bad.mod")
+	if err := os.WriteFile(badMagic, badData, 0o644); err != nil {
+		t.Fatalf("WriteFile(bad) error = %v", err)
+	}
+	missing := filepath.Join(dir, "missing.mod")
+	valid := copyNamedFixture(t, dir, "one_sample.mod", "valid.mod")
+
+	tests := []struct {
+		name string
+		args []string
+		want int
+	}{
+		{name: "parse first", args: []string{badMagic, missing, valid, "--overwrite"}, want: 4},
+		{name: "missing first", args: []string{missing, badMagic, valid, "--overwrite"}, want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_ = os.Remove(filepath.Join(dir, "valid.mmp"))
+			var stdout, stderr bytes.Buffer
+			if code := runConvert(tt.args, &stdout, &stderr); code != tt.want {
+				t.Fatalf("runConvert() = %d, want %d; stderr = %q", code, tt.want, stderr.String())
+			}
+			if _, err := os.Stat(filepath.Join(dir, "valid.mmp")); err != nil {
+				t.Fatalf("valid input should still convert: %v", err)
+			}
+		})
+	}
+}
+
+func TestMultipleInputsOverwritePerFile(t *testing.T) {
+	dir := t.TempDir()
+	first := copyNamedFixture(t, dir, "one_sample.mod", "first.mod")
+	second := copyNamedFixture(t, dir, "one_sample.mod", "second.mod")
+	firstOutput := filepath.Join(dir, "first.mmp")
+	if err := os.WriteFile(firstOutput, []byte("old"), 0o644); err != nil {
+		t.Fatalf("WriteFile(old first.mmp) error = %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{first, second}, &stdout, &stderr); code != 5 {
+		t.Fatalf("runConvert() = %d, want 5; stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "E_OUTPUT_EXISTS") || !strings.Contains(stderr.String(), firstOutput) {
+		t.Fatalf("stderr = %q, want E_OUTPUT_EXISTS for %s", stderr.String(), firstOutput)
+	}
+	if got, err := os.ReadFile(firstOutput); err != nil || string(got) != "old" {
+		t.Fatalf("first.mmp modified on failure: %q err=%v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "first.samples")); !os.IsNotExist(err) {
+		t.Fatalf("first.samples should not be created: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "second.mmp")); err != nil {
+		t.Fatalf("second input should still convert: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := runConvert([]string{first, second, "--overwrite"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("overwrite runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+	}
+	firstXML, err := os.ReadFile(firstOutput)
+	if err != nil {
+		t.Fatalf("ReadFile(first.mmp) error = %v", err)
+	}
+	if !strings.HasPrefix(string(firstXML), `<?xml version="1.0" encoding="UTF-8"?>`) {
+		t.Fatalf("first.mmp was not overwritten with XML: %q", firstXML[:minTest(len(firstXML), 40)])
+	}
+}
+
+func TestMultipleInputsStrictPerFile(t *testing.T) {
+	dir := t.TempDir()
+	warnData, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "mod", "one_sample.mod"))
+	if err != nil {
+		t.Fatalf("ReadFile(one_sample) error = %v", err)
+	}
+	warnData = append(warnData, 0xAA)
+	warnInput := filepath.Join(dir, "warn.mod")
+	if err := os.WriteFile(warnInput, warnData, 0o644); err != nil {
+		t.Fatalf("WriteFile(warn.mod) error = %v", err)
+	}
+	clean := copyNamedFixture(t, dir, "one_sample.mod", "clean.mod")
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{warnInput, clean, "--strict"}, &stdout, &stderr); code != 4 {
+		t.Fatalf("runConvert() = %d, want 4; stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "W_UNUSED_BYTES") {
+		t.Fatalf("stderr = %q, want W_UNUSED_BYTES", stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "warn.mmp")); !os.IsNotExist(err) {
+		t.Fatalf("strict-failed input must not write output: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "clean.mmp")); err != nil {
+		t.Fatalf("clean input should still convert: %v", err)
+	}
+}
+
 func TestMultipleInputsJSONLines(t *testing.T) {
 	dir := t.TempDir()
 	first := copyNamedFixture(t, dir, "one_sample.mod", "first.mod")
