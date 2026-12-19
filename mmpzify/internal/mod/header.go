@@ -130,21 +130,8 @@ func parseSampleHeaders(data []byte, samples []tracker.Sample) []diag.Diagnostic
 
 		loopStartWords := int(binary.BigEndian.Uint16(header[0x1A:]))
 		loopLengthWords := int(binary.BigEndian.Uint16(header[0x1C:]))
-		loopStart := loopStartWords * 2
-		loopLength := loopLengthWords * 2
-		loopEnabled := loopLengthWords > 1 && loopStart < lengthBytes && loopStart+loopLength <= lengthBytes
-
-		if loopLengthWords > 1 && loopStart >= lengthBytes {
-			message := fmt.Sprintf("sample %d loop start %d exceeds length %d", i, loopStart, lengthBytes)
-			diagnostics = append(diagnostics, warningDiagnostic("W_LOOP_CLAMPED", message, offset+0x1A, i))
-			loopLength = 0
-			loopEnabled = false
-		} else if loopLengthWords > 1 && loopStart+loopLength > lengthBytes {
-			message := fmt.Sprintf("sample %d loop length %d clamped to %d", i, loopLength, lengthBytes-loopStart)
-			diagnostics = append(diagnostics, warningDiagnostic("W_LOOP_CLAMPED", message, offset+0x1C, i))
-			loopLength = lengthBytes - loopStart
-			loopEnabled = loopLength > 0
-		}
+		loopStart, loopLength, loopEnabled, loopDiagnostics := clampLoop(lengthBytes, loopStartWords, loopLengthWords, offset, i)
+		diagnostics = append(diagnostics, loopDiagnostics...)
 
 		samples[i] = tracker.Sample{
 			Index:       i,
