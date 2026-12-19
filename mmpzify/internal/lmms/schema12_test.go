@@ -95,8 +95,9 @@ func TestChannelPlaceholderTracks(t *testing.T) {
 		`<instrument name="audiofileprocessor">`,
 		`<audiofileprocessor src="`,
 		` reversed="0" looped="0" amp="100" sframe="0" eframe="1" lframe="0" stutter="0" interp="1"/>`,
-		`<pattern type="1" name="Channel 1" pos="0" muted="0" steps="16"/>`,
-		`<pattern type="1" name="Channel 2" pos="0" muted="0" steps="16"/>`,
+		`<pattern type="1" name="Channel 1" pos="0" muted="0" steps="16">`,
+		`<pattern type="1" name="Channel 2" pos="0" muted="0" steps="16">`,
+		`<note key="57" vol="100" pan="0" len="12" pos="0"/>`,
 		`</trackcontainer></song></lmms-project>`,
 	} {
 		if !strings.Contains(got, part) {
@@ -109,8 +110,8 @@ func TestChannelPlaceholderTracks(t *testing.T) {
 	if strings.Count(got, `<track type="0"`) != 2 {
 		t.Fatalf("track count = %d, want 2", strings.Count(got, `<track type="0"`))
 	}
-	if strings.Contains(got, `<note`) {
-		t.Fatalf("skeleton must not contain notes:\n%s", got)
+	if strings.Count(got, `<note `) != 2 {
+		t.Fatalf("note count = %d, want 2:\n%s", strings.Count(got, `<note `), got)
 	}
 }
 

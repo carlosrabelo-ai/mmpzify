@@ -168,7 +168,7 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	}
 
 	for _, track := range tracks {
-		if err := writeInstrumentTrack(writer, opts, track); err != nil {
+		if err := writeInstrumentTrack(writer, plan, opts, track); err != nil {
 			return err
 		}
 	}
@@ -182,7 +182,7 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	return writer.CloseTag()
 }
 
-func writeInstrumentTrack(writer *Writer, opts ExportOptions, track trackSpec) error {
+func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions, track trackSpec) error {
 	if err := writer.OpenTag("track"); err != nil {
 		return err
 	}
@@ -280,6 +280,11 @@ func writeInstrumentTrack(writer *Writer, opts ExportOptions, track trackSpec) e
 		{"steps", "16"},
 	} {
 		if err := writer.Attr(attr.name, attr.value); err != nil {
+			return err
+		}
+	}
+	for _, event := range trackNotes(plan, track) {
+		if err := writeNoteElement(writer, plan, event); err != nil {
 			return err
 		}
 	}

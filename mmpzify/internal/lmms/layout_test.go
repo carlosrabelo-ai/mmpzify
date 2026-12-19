@@ -120,7 +120,7 @@ func TestMultiSampleTrackName(t *testing.T) {
 	if strings.Count(xml, "<track type=\"0\"") != 4 {
 		t.Fatalf("instrument track count = %d, want 4", strings.Count(xml, "<track type=\"0\""))
 	}
-	if !strings.Contains(xml, `<pattern type="1" name="Channel 2 · S01" pos="0" muted="0" steps="16"/>`) {
+	if !strings.Contains(xml, `<pattern type="1" name="Channel 2 · S01" pos="0" muted="0" steps="16">`) {
 		t.Fatalf("XML missing multi-sample pattern name\n%s", xml)
 	}
 }
