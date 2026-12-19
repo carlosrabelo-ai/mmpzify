@@ -75,12 +75,14 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 		case patternIndex == 0xFF:
 			return played, diagnostics
 		case patternIndex == 0xFE:
-			diagnostics = append(diagnostics, diag.Diagnostic{
-				Code:     "W_BAD_ORDER_ENTRY",
-				Severity: diag.Warning,
-				Message:  fmt.Sprintf("order %d skips with 0xFE", orderIndex),
-				Context:  diag.Context{Pattern: orderIndex, Row: row},
-			})
+			if project.Format != tracker.FormatS3M {
+				diagnostics = append(diagnostics, diag.Diagnostic{
+					Code:     "W_BAD_ORDER_ENTRY",
+					Severity: diag.Warning,
+					Message:  fmt.Sprintf("order %d skips with 0xFE", orderIndex),
+					Context:  diag.Context{Pattern: orderIndex, Row: row},
+				})
+			}
 			orderIndex++
 			row = 0
 			continue

@@ -40,6 +40,8 @@ type Cell struct {
 	Instrument int
 	Effect     int
 	Param      int
+	Volume     int
+	VolumeSet  bool
 }
 
 // Sample is a tracker sample header and optional PCM payload.

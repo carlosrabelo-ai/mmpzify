@@ -60,6 +60,27 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				}
 			}
 
+			cellVolumeApplied := false
+			if cell.VolumeSet {
+				volume := cell.Volume
+				if volume < 0 {
+					volume = 0
+				}
+				if volume > 64 {
+					volume = 64
+				}
+				state.volume = volume
+				channels[channel].Events = append(channels[channel].Events, tracker.Event{
+					Kind:          tracker.EventSetVolume,
+					Tick:          row.Tick,
+					Channel:       channel,
+					Volume:        float64(volume),
+					SourcePattern: patternIndex,
+					SourceRow:     row.Row,
+				})
+				cellVolumeApplied = true
+			}
+
 			if cell.Effect == 0xE && cell.Param>>4 == 0x5 {
 				if state.sample > 0 && state.sample < len(project.Samples) {
 					state.detuneOffset = finetuneOffset(cell.Param&0x0F, project.Samples[state.sample].Finetune)
@@ -154,6 +175,10 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						madeNote = true
 					}
 				}
+			}
+
+			if cellVolumeApplied && noteIndexes[channel] >= 0 {
+				automation.amp(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.volume, 1)
 			}
 
 			if cell.Effect == 0 && cell.Param != 0 && state.noteActive && state.period > 0 && noteIndexes[channel] >= 0 {
