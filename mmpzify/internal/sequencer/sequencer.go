@@ -14,28 +14,30 @@ type Options struct {
 }
 
 type channelState struct {
-	index        int
-	sample       int
-	period       int
-	volume       int
-	pan          int
-	noteActive   bool
-	noteStart    int
-	noteKey      int
-	noteDetune   float64
-	effectMemory map[string]int
-	targetPeriod int
-	vibratoPos   int
-	vibratoSpeed int
-	vibratoDepth int
-	tremoloPos   int
-	tremoloSpeed int
-	tremoloDepth int
-	detuneOffset float64
-	loopStartRow int
-	loopCount    int
-	glissando    bool
-	slidePeriod  int
+	index           int
+	sample          int
+	period          int
+	volume          int
+	pan             int
+	noteActive      bool
+	noteStart       int
+	noteKey         int
+	noteDetune      float64
+	effectMemory    map[string]int
+	targetPeriod    int
+	vibratoPos      int
+	vibratoSpeed    int
+	vibratoDepth    int
+	tremoloPos      int
+	tremoloSpeed    int
+	tremoloDepth    int
+	detuneOffset    float64
+	loopStartRow    int
+	loopCount       int
+	glissando       bool
+	slidePeriod     int
+	vibratoWaveform int
+	tremoloWaveform int
 }
 
 func newChannelState(index int) channelState {

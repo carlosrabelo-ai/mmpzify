@@ -1,7 +1,6 @@
 package sequencer
 
 import (
-	"fmt"
 	"math"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
@@ -32,22 +31,10 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 			}
 			return nil, nil
 		case 0x4:
-			waveform := param & 0x0F
-			if waveform >= 1 && waveform <= 3 {
-				return nil, []diag.Diagnostic{{
-					Code: "W_WAVEFORM_UNSUPPORTED", Severity: diag.Warning,
-					Message: fmt.Sprintf("vibrato waveform %d is not supported", waveform), Context: context,
-				}}
-			}
+			state.vibratoWaveform = selectWaveform(param & 0x0F)
 			return nil, nil
 		case 0x7:
-			waveform := param & 0x0F
-			if waveform >= 1 && waveform <= 3 {
-				return nil, []diag.Diagnostic{{
-					Code: "W_WAVEFORM_UNSUPPORTED", Severity: diag.Warning,
-					Message: fmt.Sprintf("tremolo waveform %d is not supported", waveform), Context: context,
-				}}
-			}
+			state.tremoloWaveform = selectWaveform(param & 0x0F)
 			return nil, nil
 		case 0xF:
 			return nil, []diag.Diagnostic{{

@@ -189,7 +189,7 @@ make build
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
 - [x] 017.1 Implement `E3x` glissando — persistent per-channel flag, continuous slide period, semitone-snapped audible periods with `prog="0"`, and retirement of the `E3x` warning; glissando tests pass.
-- [ ] 017.2 Implement `E4x`/`E7x` waveform selection — deterministic sine/ramp/square/random values, persistent selectors, removal of `W_WAVEFORM_UNSUPPORTED`; vibrato/tremolo tests pass.
+- [x] 017.2 Implement `E4x`/`E7x` waveform selection — deterministic sine/ramp/square/random values, persistent selectors, removal of `W_WAVEFORM_UNSUPPORTED`; vibrato/tremolo tests pass.
 - [ ] 017.3 Implement deterministic dual-nibble `Axy` volume slides — net clamped formula and retirement of `W_EFFECT_AMBIGUOUS`; volume tests pass.
 - [ ] 017.4 Implement deterministic multiple jump precedence — first ascending-channel `B`/`D` wins, combined jump unchanged, retirement of `W_MULTIPLE_JUMPS`; order tests pass.
 - [ ] 017.5 Add the `effects_remaining.mod` fixture and end-to-end convert coverage — CLI integration tests pass and the LMMS checkpoint plays all four behaviors.

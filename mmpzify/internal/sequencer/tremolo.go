@@ -1,7 +1,11 @@
 package sequencer
 
 func tremoloDelta(pos, depth int) int {
-	return int(vibTable[pos&0x3F]) * depth / 64
+	return waveValue(0, pos, 0) * depth / 64
+}
+
+func tremoloDeltaWave(waveform, pos, depth, channel int) int {
+	return waveValue(waveform, pos, channel) * depth / 64
 }
 
 func tremoloVolume(base, delta int) int {
@@ -17,5 +21,5 @@ func tremoloTick(state *channelState, speed, depth, tick int) int {
 		return state.volume
 	}
 	state.tremoloPos = (state.tremoloPos + state.tremoloSpeed) & 0x3F
-	return tremoloVolume(state.volume, tremoloDelta(state.tremoloPos, state.tremoloDepth))
+	return tremoloVolume(state.volume, tremoloDeltaWave(state.tremoloWaveform, state.tremoloPos, state.tremoloDepth, state.index))
 }

@@ -90,3 +90,41 @@ func TestTremoloEventPoints(t *testing.T) {
 		t.Fatalf("first tremolo points = %+v, want base 50 then movement", amp)
 	}
 }
+
+func TestE7xWaveformSelection(t *testing.T) {
+	state := unsupportedProject()
+	cases := []struct {
+		param int
+		want  int
+	}{
+		{0x71, 1},
+		{0x72, 2},
+		{0x73, 3},
+		{0x70, 0},
+		{0x75, 0},
+		{0x7F, 0},
+	}
+	for _, c := range cases {
+		if _, diagnostics := dispatchPitch(state, 0xE, c.param, 6, 0, 0, 0, 0); len(diagnostics) != 0 {
+			t.Fatalf("E7%X diagnostics = %+v, want none", c.param&0x0F, diagnostics)
+		}
+		if state.tremoloWaveform != c.want {
+			t.Fatalf("E7%X waveform = %d, want %d", c.param&0x0F, state.tremoloWaveform, c.want)
+		}
+	}
+}
+
+func TestTremoloWaveformDeltas(t *testing.T) {
+	rampState := channelState{volume: 32, tremoloSpeed: 1, tremoloDepth: 16, tremoloWaveform: 1}
+	if got := tremoloTick(&rampState, 1, 16, 1); got != 31 {
+		t.Fatalf("ramp tremolo volume = %d, want 31", got)
+	}
+	squareState := channelState{volume: 32, tremoloSpeed: 1, tremoloDepth: 16, tremoloWaveform: 2}
+	if got := tremoloTick(&squareState, 1, 16, 1); got != 63 {
+		t.Fatalf("square tremolo volume = %d, want 63", got)
+	}
+	randomState := channelState{volume: 32, tremoloSpeed: 1, tremoloDepth: 16, tremoloWaveform: 3, index: 0}
+	if got := tremoloTick(&randomState, 1, 16, 1); got != 54 {
+		t.Fatalf("random tremolo volume = %d, want 54", got)
+	}
+}

@@ -8,7 +8,11 @@ var vibTable = [64]int8{
 }
 
 func vibratoDelta(pos, depth int) int {
-	return int(vibTable[pos&0x3F]) * depth / 16
+	return waveValue(0, pos, 0) * depth / 16
+}
+
+func vibratoDeltaWave(waveform, pos, depth, channel int) int {
+	return waveValue(waveform, pos, channel) * depth / 16
 }
 
 func vibratoTick(state *channelState, speed, depth, tick int) int {
@@ -20,5 +24,5 @@ func vibratoTick(state *channelState, speed, depth, tick int) int {
 		return state.period
 	}
 	state.vibratoPos = (state.vibratoPos + state.vibratoSpeed) & 0x3F
-	return clampPeriod(state.period + vibratoDelta(state.vibratoPos, state.vibratoDepth))
+	return clampPeriod(state.period + vibratoDeltaWave(state.vibratoWaveform, state.vibratoPos, state.vibratoDepth, state.index))
 }

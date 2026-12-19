@@ -29,14 +29,12 @@ func TestE3xNoLongerWarns(t *testing.T) {
 	}
 }
 
-func TestE4xWaveformWarning(t *testing.T) {
-	state := unsupportedProject()
-	if _, diagnostics := dispatchPitch(state, 0xE, 0x40, 6, 0, 0, 0, 0); len(diagnostics) != 0 {
-		t.Fatalf("sine diagnostics = %+v, want none", diagnostics)
-	}
-	_, diagnostics := dispatchPitch(state, 0xE, 0x42, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_WAVEFORM_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want W_WAVEFORM_UNSUPPORTED", diagnostics)
+func TestWaveformNoLongerWarns(t *testing.T) {
+	for _, param := range []int{0x41, 0x42, 0x43, 0x71, 0x72, 0x73} {
+		state := unsupportedProject()
+		if _, diagnostics := dispatchPitch(state, 0xE, param, 6, 0, 0, 0, 0); len(diagnostics) != 0 {
+			t.Fatalf("param %#x diagnostics = %+v, want none", param, diagnostics)
+		}
 	}
 }
 
@@ -46,17 +44,9 @@ func TestE4xOtherWaveformNoWarning(t *testing.T) {
 		if _, diagnostics := dispatchPitch(state, 0xE, param, 6, 0, 0, 0, 0); len(diagnostics) != 0 {
 			t.Fatalf("param %#x diagnostics = %+v, want none", param, diagnostics)
 		}
-	}
-}
-
-func TestE7xWaveformWarning(t *testing.T) {
-	state := unsupportedProject()
-	if _, diagnostics := dispatchPitch(state, 0xE, 0x70, 6, 0, 0, 0, 0); len(diagnostics) != 0 {
-		t.Fatalf("sine diagnostics = %+v, want none", diagnostics)
-	}
-	_, diagnostics := dispatchPitch(state, 0xE, 0x72, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_WAVEFORM_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want W_WAVEFORM_UNSUPPORTED", diagnostics)
+		if state.vibratoWaveform != 0 {
+			t.Fatalf("param %#x waveform = %d, want sine 0", param, state.vibratoWaveform)
+		}
 	}
 }
 
