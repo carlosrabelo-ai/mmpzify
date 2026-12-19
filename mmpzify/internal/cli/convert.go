@@ -179,7 +179,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 		}
 	}
 
-	project, diagnostics, err := mod.ParseFile(input, parseOptions)
+	project, diagnostics, err := parseModuleFile(input, parseOptions)
 	if err != nil {
 		printDiagnostics(stderr, diagnostics)
 		if len(diagnostics) == 0 {
