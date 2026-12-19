@@ -180,6 +180,17 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				if sub == 0x8 && !madeNote && noteIndexes[channel] >= 0 {
 					automation.pan(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.pan, 0)
 				}
+				if sub == 0xC && noteIndexes[channel] >= 0 {
+					cut := cell.Param & 0x0F
+					if cut < speed {
+						event := &channels[channel].Events[noteIndexes[channel]]
+						event.Cut = true
+						event.CutTick = row.Tick + cut*rowTicks/speed
+						if automation.hasAmp(event) {
+							automation.amp(event, event.CutTick, 0, 0)
+						}
+					}
+				}
 			case 0x8:
 				channels[channel].Events = append(channels[channel].Events, tracker.Event{
 					Kind:          tracker.EventSetPan,
@@ -210,6 +221,9 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				}
 			}
 			duration := end - events[i].Tick
+			if events[i].Cut {
+				duration = events[i].CutTick - events[i].Tick
+			}
 			if duration < 1 {
 				duration = 1
 			}

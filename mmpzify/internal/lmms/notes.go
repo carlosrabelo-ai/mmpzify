@@ -69,6 +69,9 @@ func writeNoteElement(writer *Writer, plan *tracker.Plan, event tracker.Event, a
 	if ampAutomated {
 		volume = automatedNoteVolume(event)
 	}
+	if event.Cut && event.CutTick <= event.Tick {
+		volume = 0
+	}
 	if err := writer.AttrInt("vol", volume); err != nil {
 		return err
 	}
