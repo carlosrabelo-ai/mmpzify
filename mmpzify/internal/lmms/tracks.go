@@ -260,7 +260,8 @@ func sampleVariant(plan *tracker.Plan, pair tracker.Pair) *tracker.Sample {
 func ExportDiagnostics(plan *tracker.Plan) []diag.Diagnostic {
 	tracks, diagnostics := buildTracks(plan)
 	noteDiagnostics, _ := validateNoteTracks(plan, tracks)
-	return append(diagnostics, noteDiagnostics...)
+	diagnostics = append(diagnostics, noteDiagnostics...)
+	return append(diagnostics, DetuneDiagnostics(plan)...)
 }
 
 // LayoutCounts returns the shared-instrument count and exported instrument-track count.

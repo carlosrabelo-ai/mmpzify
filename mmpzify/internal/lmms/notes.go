@@ -93,5 +93,52 @@ func writeNoteElement(writer *Writer, plan *tracker.Plan, event tracker.Event) e
 	if err := writer.AttrInt("pos", event.Tick); err != nil {
 		return err
 	}
+	points, _ := detunePoints(event)
+	if len(points) > 0 {
+		if err := writer.OpenTag("automationpattern"); err != nil {
+			return err
+		}
+		if err := writer.OpenTag("detuning"); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("pos", 0); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("len", noteDuration(event)); err != nil {
+			return err
+		}
+		if err := writer.Attr("name", "Note detuning"); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("prog", points[0].Prog); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("tens", 0); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("mute", 0); err != nil {
+			return err
+		}
+		for _, point := range points {
+			if err := writer.OpenTag("time"); err != nil {
+				return err
+			}
+			if err := writer.AttrInt("pos", point.Tick); err != nil {
+				return err
+			}
+			if err := writer.AttrFloat("value", point.Value, 6); err != nil {
+				return err
+			}
+			if err := writer.CloseTag(); err != nil {
+				return err
+			}
+		}
+		if err := writer.CloseTag(); err != nil {
+			return err
+		}
+		if err := writer.CloseTag(); err != nil {
+			return err
+		}
+	}
 	return writer.CloseTag()
 }
