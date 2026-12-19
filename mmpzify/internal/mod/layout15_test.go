@@ -2,6 +2,7 @@ package mod
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"os"
 	"path/filepath"
@@ -210,6 +211,93 @@ func Test15SampleStrictPromotion(t *testing.T) {
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Code == "W_UNUSED_BYTES" && diagnostic.Severity != diag.Error {
 			t.Fatalf("severity = %v, want Error", diagnostic.Severity)
+		}
+	}
+}
+
+func Test15SampleMalformedHeaders(t *testing.T) {
+	data := modFixture(t, "fifteen_sample.mod")
+	data[0x14+0x19] = 100
+	binary.BigEndian.PutUint16(data[0x14+0x1A:], 100)
+	project, diagnostics, err := ParseBytes(data, "malformed.mod", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v", err)
+	}
+	if !hasDiagnostic(diagnostics, "W_VOLUME_CLAMPED") || !hasDiagnostic(diagnostics, "W_LOOP_CLAMPED") {
+		t.Fatalf("diagnostics = %v, want W_VOLUME_CLAMPED and W_LOOP_CLAMPED", diagnostics)
+	}
+	if project.Samples[1].Volume != 64 {
+		t.Fatalf("sample 1 volume = %d, want clamped 64", project.Samples[1].Volume)
+	}
+	if project.Samples[1].LoopEnabled {
+		t.Fatalf("sample 1 loop = %+v, want disabled after clamp", project.Samples[1])
+	}
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "W_VOLUME_CLAMPED" &&
+			(diagnostic.Context.Sample != 1 || diagnostic.Context.ByteOffset != 0x14+0x19) {
+			t.Fatalf("W_VOLUME_CLAMPED context = %+v, want sample 1 offset %d", diagnostic.Context, 0x14+0x19)
+		}
+		if diagnostic.Code == "W_LOOP_CLAMPED" &&
+			(diagnostic.Context.Sample != 1 || diagnostic.Context.ByteOffset != 0x14+0x1A) {
+			t.Fatalf("W_LOOP_CLAMPED context = %+v, want sample 1 offset %d", diagnostic.Context, 0x14+0x1A)
+		}
+	}
+
+	badSong := modFixture(t, "fifteen_sample.mod")
+	badSong[fifteenSongLengthOffset] = 0
+	_, diagnostics, err = ParseBytes(badSong, "badsong.mod", Options{})
+	if err == nil || !hasDiagnostic(diagnostics, "E_UNSUPPORTED_LAYOUT") {
+		t.Fatalf("invalid-song-length candidate diagnostics=%v err=%v, want E_UNSUPPORTED_LAYOUT fallback", diagnostics, err)
+	}
+}
+
+func Test15SamplePatternCountFallback(t *testing.T) {
+	data := modFixture(t, "fifteen_sample.mod")
+	data[fifteenOrderTableOffset+100] = 2
+	project, diagnostics, err := ParseBytes(data, "fallback.mod", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v; diagnostics = %v", err, diagnostics)
+	}
+	if !hasDiagnostic(diagnostics, "W_PATTERN_COUNT_FALLBACK") {
+		t.Fatalf("diagnostics = %v, want W_PATTERN_COUNT_FALLBACK", diagnostics)
+	}
+	if len(project.Patterns) != 2 {
+		t.Fatalf("patterns = %d, want fallback played count 2", len(project.Patterns))
+	}
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "W_PATTERN_COUNT_FALLBACK" && diagnostic.Context.ByteOffset != fifteenPatternDataOffset {
+			t.Fatalf("fallback offset = %d, want %d", diagnostic.Context.ByteOffset, fifteenPatternDataOffset)
+		}
+	}
+
+	orders := make([]byte, 128)
+	orders[0] = 0
+	orders[1] = 1
+	orders[100] = 5
+	_, diagnostics, err = computePatternCountAtOffsets(
+		orders, 2, 4, fifteenPatternDataOffset+1024, fifteenPatternDataOffset, fifteenOrderTableOffset,
+	)
+	if err == nil || !hasDiagnostic(diagnostics, "E_TRUNCATED_PATTERNS") {
+		t.Fatalf("truncated patterns diagnostics=%v err=%v, want E_TRUNCATED_PATTERNS", diagnostics, err)
+	}
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "E_TRUNCATED_PATTERNS" && diagnostic.Context.ByteOffset != fifteenPatternDataOffset {
+			t.Fatalf("truncated offset = %d, want %d", diagnostic.Context.ByteOffset, fifteenPatternDataOffset)
+		}
+	}
+	badOrders := make([]byte, 128)
+	for i := range badOrders {
+		badOrders[i] = 0xFF
+	}
+	_, diagnostics, err = computePatternCountAtOffsets(
+		badOrders, 2, 4, fifteenPatternDataOffset+1024, fifteenPatternDataOffset, fifteenOrderTableOffset,
+	)
+	if err == nil || !hasDiagnostic(diagnostics, "E_BAD_ORDER") {
+		t.Fatalf("bad order diagnostics=%v err=%v, want E_BAD_ORDER", diagnostics, err)
+	}
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "E_BAD_ORDER" && diagnostic.Context.ByteOffset != fifteenOrderTableOffset {
+			t.Fatalf("bad order offset = %d, want %d", diagnostic.Context.ByteOffset, fifteenOrderTableOffset)
 		}
 	}
 }
