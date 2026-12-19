@@ -30,7 +30,7 @@ func TestConvertDefaultOutputBesideInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat(output) error = %v", err)
 	}
-	wantStdout := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 4\n"
+	wantStdout := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 1\n"
 	if stdout.String() != wantStdout {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), wantStdout)
 	}
@@ -46,8 +46,8 @@ func TestConvertDefaultOutputBesideInput(t *testing.T) {
 	if !strings.Contains(text, `<lmms-project creator="mmpzify" creatorversion="1.2.2" version="1.0" type="song">`) {
 		t.Fatalf("output missing root attributes: %s", text)
 	}
-	if strings.Count(text, `<track type="0"`) != 4 {
-		t.Fatalf("placeholder track count = %d, want 4", strings.Count(text, `<track type="0"`))
+	if strings.Count(text, `<track type="0"`) != 1 {
+		t.Fatalf("track count = %d, want 1", strings.Count(text, `<track type="0"`))
 	}
 }
 
@@ -410,7 +410,7 @@ func TestConvertHumanSummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() error = %v", err)
 	}
-	want := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 4\n"
+	want := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstrument tracks: 1\n"
 	if stdout.String() != want {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 	}

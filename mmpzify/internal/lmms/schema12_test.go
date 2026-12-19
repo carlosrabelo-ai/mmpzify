@@ -10,10 +10,25 @@ import (
 )
 
 func skeletonPlan(channels int, bpm float64) *tracker.Plan {
-	return &tracker.Plan{
-		Project: &tracker.Project{Channels: channels},
+	samples := make([]tracker.Sample, 2)
+	samples[1] = tracker.Sample{
+		Index: 1, Length: 1, PCM: []byte{0}, BitDepth: 8, Channels: 1, Rate: 44100, Volume: 64,
+	}
+	plan := &tracker.Plan{
+		Project: &tracker.Project{Channels: channels, Samples: samples},
 		Tempo:   []tracker.TempoPoint{{Tick: 0, BPM: 125, Speed: 6, BPMLmms: bpm}},
 	}
+	for channel := 0; channel < channels; channel++ {
+		plan.UsedPairs = append(plan.UsedPairs, tracker.Pair{Channel: channel, Sample: 1})
+		plan.Channels = append(plan.Channels, tracker.ChannelPlan{
+			Index: channel,
+			Events: []tracker.Event{{
+				Kind: tracker.EventNoteOn, Tick: 0, Channel: channel, Sample: 1,
+				Key: 57, Volume: 64, SampleVolume: 64, Duration: 12,
+			}},
+		})
+	}
+	return plan
 }
 
 func exportToTemp(t *testing.T, plan *tracker.Plan, opts ExportOptions) string {
@@ -74,21 +89,22 @@ func TestChannelPlaceholderTracks(t *testing.T) {
 
 	for _, part := range []string{
 		`<trackcontainer type="song">`,
-		`<track type="0" name="CH1" solo="0" muted="0">`,
-		`<track type="0" name="CH2" solo="0" muted="0">`,
+		`<track type="0" name="Channel 1" solo="0" muted="0">`,
+		`<track type="0" name="Channel 2" solo="0" muted="0">`,
 		`<instrumenttrack vol="100" pan="0" pitch="0" pitchrange="1" basenote="57" usemasterpitch="1">`,
 		`<instrument name="audiofileprocessor">`,
-		`<audiofileprocessor reversed="0" looped="0" amp="100" sframe="0" eframe="1" lframe="0" stutter="0" interp="1"/>`,
-		`<pattern type="1" name="CH1" pos="0" muted="0" steps="16"/>`,
-		`<pattern type="1" name="CH2" pos="0" muted="0" steps="16"/>`,
+		`<audiofileprocessor src="`,
+		` reversed="0" looped="0" amp="100" sframe="0" eframe="1" lframe="0" stutter="0" interp="1"/>`,
+		`<pattern type="1" name="Channel 1" pos="0" muted="0" steps="16"/>`,
+		`<pattern type="1" name="Channel 2" pos="0" muted="0" steps="16"/>`,
 		`</trackcontainer></song></lmms-project>`,
 	} {
 		if !strings.Contains(got, part) {
 			t.Fatalf("output missing %q:\n%s", part, got)
 		}
 	}
-	if strings.Index(got, `name="CH1"`) > strings.Index(got, `name="CH2"`) {
-		t.Fatalf("tracks not ordered CH1 before CH2:\n%s", got)
+	if strings.Index(got, `name="Channel 1"`) > strings.Index(got, `name="Channel 2"`) {
+		t.Fatalf("tracks not ordered Channel 1 before Channel 2:\n%s", got)
 	}
 	if strings.Count(got, `<track type="0"`) != 2 {
 		t.Fatalf("track count = %d, want 2", strings.Count(got, `<track type="0"`))
@@ -100,10 +116,19 @@ func TestChannelPlaceholderTracks(t *testing.T) {
 
 func TestSkeletonDeterminism(t *testing.T) {
 	plan := skeletonPlan(2, 125)
-	first := readOutput(t, exportToTemp(t, plan, ExportOptions{Interp: 1}))
-	second := readOutput(t, exportToTemp(t, plan, ExportOptions{Interp: 1}))
-	if first != second {
-		t.Fatalf("outputs differ:\nfirst = %s\nsecond = %s", first, second)
+	dir := t.TempDir()
+	sampleDir := filepath.Join(dir, "samples")
+	firstPath := filepath.Join(dir, "first.mmp")
+	secondPath := filepath.Join(dir, "second.mmp")
+	for _, path := range []string{firstPath, secondPath} {
+		if err := Export(plan, ExportOptions{
+			OutputPath: path, SampleDir: sampleDir, SourceName: "song", Interp: 1,
+		}); err != nil {
+			t.Fatalf("Export() error = %v", err)
+		}
+	}
+	if first := readOutput(t, firstPath); first != readOutput(t, secondPath) {
+		t.Fatalf("outputs differ")
 	}
 }
 

@@ -197,7 +197,8 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	fmt.Fprintf(stdout, "convert: wrote %s (%d bytes, schema 1.2)\n", output, info.Size())
-	fmt.Fprintf(stdout, "instrument tracks: %d\n", len(plan.Channels))
+	_, tracks := lmms.LayoutCounts(plan)
+	fmt.Fprintf(stdout, "instrument tracks: %d\n", tracks)
 	return 0
 }
 

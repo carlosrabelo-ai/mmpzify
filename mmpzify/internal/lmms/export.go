@@ -3,7 +3,8 @@ package lmms
 import (
 	"errors"
 	"os"
-	"strconv"
+	"path/filepath"
+	"strings"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
@@ -29,6 +30,16 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	if opts.OutputPath == "" {
 		return errors.New("lmms: output path is required")
 	}
+	if opts.SampleDir == "" {
+		opts.SampleDir = strings.TrimSuffix(opts.OutputPath, filepath.Ext(opts.OutputPath)) + ".samples"
+	}
+	if opts.SourceName == "" {
+		opts.SourceName = strings.TrimSuffix(filepath.Base(opts.OutputPath), filepath.Ext(opts.OutputPath))
+	}
+	tracks, _ := buildTracks(plan)
+	if _, err := validateNoteTracks(plan, tracks); err != nil {
+		return err
+	}
 
 	temp, err := os.CreateTemp("", "mmpzify-*.xml")
 	if err != nil {
@@ -50,7 +61,7 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 		_ = writer.Close()
 		return err
 	}
-	if err := writeSchema12(writer, plan, opts); err != nil {
+	if err := writeSchema12(writer, plan, opts, tracks); err != nil {
 		_ = writer.Close()
 		return err
 	}
@@ -65,7 +76,7 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	return WriteAtomic(opts.OutputPath, data)
 }
 
-func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions) error {
+func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, tracks []trackSpec) error {
 	if err := writer.OpenTag("lmms-project"); err != nil {
 		return err
 	}
@@ -115,13 +126,8 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions) error
 		return err
 	}
 
-	channels := 0
-	if plan != nil && plan.Project != nil {
-		channels = plan.Project.Channels
-	}
-	for channel := 0; channel < channels; channel++ {
-		name := "CH" + strconv.Itoa(channel+1)
-		if err := writePlaceholderTrack(writer, name, opts.Interp); err != nil {
+	for _, track := range tracks {
+		if err := writeInstrumentTrack(writer, opts, track); err != nil {
 			return err
 		}
 	}
@@ -135,7 +141,7 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions) error
 	return writer.CloseTag()
 }
 
-func writePlaceholderTrack(writer *Writer, name string, interp int) error {
+func writeInstrumentTrack(writer *Writer, opts ExportOptions, track trackSpec) error {
 	if err := writer.OpenTag("track"); err != nil {
 		return err
 	}
@@ -144,7 +150,7 @@ func writePlaceholderTrack(writer *Writer, name string, interp int) error {
 		value string
 	}{
 		{"type", "0"},
-		{"name", name},
+		{"name", track.Name},
 		{"solo", "0"},
 		{"muted", "0"},
 	} {
@@ -179,22 +185,36 @@ func writePlaceholderTrack(writer *Writer, name string, interp int) error {
 	if err := writer.OpenTag("audiofileprocessor"); err != nil {
 		return err
 	}
-	for _, attr := range []struct {
-		name  string
-		value int
-	}{
-		{"reversed", 0},
-		{"looped", 0},
-		{"amp", 100},
-		{"sframe", 0},
-		{"eframe", 1},
-		{"lframe", 0},
-		{"stutter", 0},
-		{"interp", interp},
-	} {
-		if err := writer.AttrInt(attr.name, attr.value); err != nil {
-			return err
-		}
+	if err := writer.Attr("src", externalSource(opts, track)); err != nil {
+		return err
+	}
+	looped, lframe := 0, 0.0
+	if track.Data != nil {
+		looped, lframe = loopParameters(trimToLoop(*track.Data))
+	}
+	if err := writer.AttrInt("reversed", 0); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("looped", looped); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("amp", 100); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("sframe", 0); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("eframe", 1); err != nil {
+		return err
+	}
+	if err := writer.AttrFloat("lframe", lframe, 6); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("stutter", 0); err != nil {
+		return err
+	}
+	if err := writer.AttrInt("interp", opts.Interp); err != nil {
+		return err
 	}
 	if err := writer.CloseTag(); err != nil {
 		return err
@@ -213,7 +233,7 @@ func writePlaceholderTrack(writer *Writer, name string, interp int) error {
 		value string
 	}{
 		{"type", "1"},
-		{"name", name},
+		{"name", track.Name},
 		{"pos", "0"},
 		{"muted", "0"},
 		{"steps", "16"},
