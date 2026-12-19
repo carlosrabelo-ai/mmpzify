@@ -192,5 +192,5 @@ Check a box only in the change that implements that task. One change implements 
 - [x] 017.2 Implement `E4x`/`E7x` waveform selection — deterministic sine/ramp/square/random values, persistent selectors, removal of `W_WAVEFORM_UNSUPPORTED`; vibrato/tremolo tests pass.
 - [x] 017.3 Implement deterministic dual-nibble `Axy` volume slides — net clamped formula and retirement of `W_EFFECT_AMBIGUOUS`; volume tests pass.
 - [x] 017.4 Implement deterministic multiple jump precedence — first ascending-channel `B`/`D` wins, combined jump unchanged, retirement of `W_MULTIPLE_JUMPS`; order tests pass.
-- [ ] 017.5 Add the `effects_remaining.mod` fixture and end-to-end convert coverage — CLI integration tests pass and the LMMS checkpoint plays all four behaviors.
+- [x] 017.5 Add the `effects_remaining.mod` fixture and end-to-end convert coverage — CLI integration tests pass and the LMMS checkpoint plays all four behaviors.
 - [ ] 017.6 Update `README.md` and `README-PT.md` for the completed MOD effects and removed warnings — English/Portuguese sections match.
