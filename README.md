@@ -1,3 +1,135 @@
 # mmpzify
 
-Command-line converter for ProTracker MOD modules into LMMS `.mmp` projects.
+A Go CLI that converts 31-sample ProTracker MOD files into LMMS `.mmp` (schema 1.2) projects with external 16-bit WAV samples.
+
+## Highlights
+
+- 31-sample ProTracker MOD input.
+- LMMS schema 1.2 `.mmp` output with external 16-bit PCM WAV samples.
+- Notes, tempo automation, sample loops, volume and pan automation, pitch effects, sample offsets, retrigger, and note delay.
+- `inspect` and `plan` debugging commands.
+- Deterministic XML and atomic output writes.
+- Stable diagnostic codes and exit codes.
+
+## Requirements
+
+- Go 1.23+
+- GNU Make
+- LMMS 1.2.2+ only for optional playback checks
+
+## Build and Test
+
+```bash
+make build
+make test
+make quality
+```
+
+`make build` writes the binary to `bin/mmpzify`. `make install` installs it to `~/.local/bin`, and `make uninstall` removes the installed binary.
+
+## Supported Inputs and Limitations
+
+Supported MOD magic values and channel counts:
+
+| Magic | Channels |
+| --- | ---: |
+| `M.K.`, `M!K!`, `M&K!`, `N.T.`, `4CHN`, `FLT4` | 4 |
+| `6CHN` | 6 |
+| `8CHN`, `CD81`, `OKTA`, `OCTA` | 8 |
+| `TDZ1`, `TDZ2`, `TDZ3` | 1, 2, 3 |
+| `<d>CHN` (`d` is `1`..`9`) | `d` |
+| `<dd>CH` or `<dd>CN` (`dd` is `10`..`32`) | `dd` |
+
+Limitations:
+
+- 15-sample SoundTracker and `FLT8` layouts are rejected.
+- MED, DigiBooster, Sonic Arranger, synth/chip formats, XM, S3M, and IT are unsupported.
+- Output is `.mmp` schema 1.2 only: no `.mmpz`, no schema 1.3, and no embedded samples.
+- One input file per `convert`; batch and directory conversion are not supported.
+- Unsupported effects and out-of-range values are reported as diagnostics.
+
+## CLI Usage
+
+```bash
+./bin/mmpzify --version
+./bin/mmpzify inspect testdata/mod/one_sample.mod
+./bin/mmpzify plan testdata/mod/one_sample.mod
+./bin/mmpzify convert testdata/mod/one_sample.mod
+./bin/mmpzify convert testdata/mod/one_sample.mod --output build/song.mmp
+```
+
+- Default output rule: `<input stem>.mmp` beside the input file.
+- Default sample directory: `<output stem>.samples`.
+
+Flags:
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--output`, `-o <path>` | `<input stem>.mmp` beside input | Output `.mmp` path |
+| `--sample-dir <dir>` | `<output stem>.samples` | External WAV directory |
+| `--wav-rate <hz>` | `0` | Override WAV sample rate (`0` uses the sample rate) |
+| `--interp 0\|1\|2` | `1` | AFP interpolation mode |
+| `--assume-channels N` | `0` | Override MOD channel count (`1..32`) |
+| `--dxx-wrap` | off | Wrap `Dxx` on the last order to order 0 |
+| `--max-rows N` | `1000000` | Sequencer row safety limit |
+| `--strict` | off | Promote warnings to errors |
+| `--json` | off | Print machine-readable output |
+| `--overwrite` | off | Replace an existing output or sample file |
+
+Exit codes:
+
+| Code | Meaning |
+| ---: | --- |
+| `0` | Success |
+| `2` | Invalid usage or arguments |
+| `3` | Input missing or unreadable |
+| `4` | Parse or sequencing error (including strict-promoted warnings) |
+| `5` | Export or write error |
+| `7` | Safety limit exceeded (`E_INPUT_TOO_LARGE`, `E_ROW_LIMIT`, `E_XML_TOO_LARGE`) |
+
+## LMMS Compatibility
+
+Schema 1.2 projects work in LMMS 1.2.2 or newer. External WAV paths are written as absolute paths. Open the generated `.mmp` manually in LMMS and press play to check playback.
+
+## Development
+
+Project layout:
+
+```text
+.
+├── go.mod
+├── Makefile
+├── .make/
+├── bin/
+├── LICENSE
+├── mmpzify/
+│   ├── cmd/mmpzify/main.go
+│   └── internal/
+│       ├── cli/
+│       ├── tracker/
+│       ├── mod/
+│       ├── sequencer/
+│       ├── lmms/
+│       ├── wav/
+│       ├── diag/
+│       ├── textcodec/
+│       └── version/
+├── testdata/
+│   └── mod/
+├── specs/
+│   ├── INDEX.md
+│   └── 000-constitution.md
+├── README.md
+└── README-PT.md
+```
+
+The specification suite lives in `specs/`; start with `specs/INDEX.md` and `specs/000-constitution.md`.
+
+```bash
+go test ./...
+make quality
+```
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
