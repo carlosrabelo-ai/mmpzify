@@ -61,6 +61,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, HelpText())
 		return 0
 	}
+	if args[0] == "inspect" {
+		return runInspect(args[1:], stdout, stderr)
+	}
 	fmt.Fprintf(stderr, "mmpzify: unknown argument: %s\n", args[0])
 	return 2
 }
