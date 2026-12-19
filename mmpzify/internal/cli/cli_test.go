@@ -93,3 +93,33 @@ func TestUnknownArgument(t *testing.T) {
 		t.Fatalf("stderr = %q, want %q", stderr.String(), wantStderr)
 	}
 }
+
+func TestCLIDispatch(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantOut  string
+		wantErr  string
+	}{
+		{"version", []string{"--version"}, 0, VersionText(), ""},
+		{"help", []string{"--help"}, 0, HelpText(), ""},
+		{"no arguments", []string{}, 0, HelpText(), ""},
+		{"unknown argument", []string{"--unknown"}, 2, "", "mmpzify: unknown argument: --unknown\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if got := run(tt.args, &stdout, &stderr); got != tt.wantCode {
+				t.Fatalf("run(%v) = %d, want %d", tt.args, got, tt.wantCode)
+			}
+			if stdout.String() != tt.wantOut {
+				t.Fatalf("stdout = %q, want %q", stdout.String(), tt.wantOut)
+			}
+			if stderr.String() != tt.wantErr {
+				t.Fatalf("stderr = %q, want %q", stderr.String(), tt.wantErr)
+			}
+		})
+	}
+}
