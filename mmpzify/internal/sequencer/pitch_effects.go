@@ -38,6 +38,15 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 				}}
 			}
 			return nil, nil
+		case 0x7:
+			waveform := param & 0x0F
+			if waveform >= 1 && waveform <= 3 {
+				return nil, []diag.Diagnostic{{
+					Code: "W_WAVEFORM_UNSUPPORTED", Severity: diag.Warning,
+					Message: fmt.Sprintf("tremolo waveform %d is not supported", waveform), Context: context,
+				}}
+			}
+			return nil, nil
 		case 0xF:
 			return nil, []diag.Diagnostic{{
 				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
@@ -115,6 +124,8 @@ func effectParam(state *channelState, effect, param int) int {
 		key = "3xx"
 	case 0x4, 0x6:
 		key = "4xy"
+	case 0x7:
+		key = "7xy"
 	default:
 		return param
 	}

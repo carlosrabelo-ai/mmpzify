@@ -151,6 +151,18 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						automation.amp(event, row.Tick+tick*rowTicks/speed, state.volume, 1)
 					}
 				}
+			case 0x7:
+				if noteIndexes[channel] >= 0 {
+					effective := effectParam(state, 0x7, cell.Param)
+					if effective != 0 {
+						event := &channels[channel].Events[noteIndexes[channel]]
+						automation.amp(event, row.Tick, state.volume, 1)
+						for tick := 1; tick < speed; tick++ {
+							volume := tremoloTick(state, effective>>4, effective&0x0F, tick)
+							automation.amp(event, row.Tick+tick*rowTicks/speed, volume, 1)
+						}
+					}
+				}
 			case 0xE:
 				sub := cell.Param >> 4
 				if (sub == 0xA || sub == 0xB) && noteIndexes[channel] >= 0 {
