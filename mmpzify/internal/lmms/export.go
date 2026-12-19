@@ -135,11 +135,14 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 		}
 	}
 
+	tempoPoints := sortedTempoPoints(plan)
 	if err := writer.OpenTag("head"); err != nil {
 		return err
 	}
-	if err := writer.AttrFloat("bpm", headBPM(plan), 3); err != nil {
-		return err
+	if len(tempoPoints) <= 1 {
+		if err := writer.AttrFloat("bpm", headBPM(plan), 3); err != nil {
+			return err
+		}
 	}
 	if err := writer.AttrInt("timesig_numerator", 4); err != nil {
 		return err
@@ -152,6 +155,23 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	}
 	if err := writer.AttrInt("masterpitch", 0); err != nil {
 		return err
+	}
+	if len(tempoPoints) > 1 {
+		if err := writer.OpenTag("bpm"); err != nil {
+			return err
+		}
+		if err := writer.AttrInt("id", tempoObjectID); err != nil {
+			return err
+		}
+		if err := writer.AttrFloat("value", tempoValue(tempoPoints[0]), 3); err != nil {
+			return err
+		}
+		if err := writer.Attr("scale_type", "linear"); err != nil {
+			return err
+		}
+		if err := writer.CloseTag(); err != nil {
+			return err
+		}
 	}
 	if err := writer.CloseTag(); err != nil {
 		return err
@@ -169,6 +189,11 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 
 	for _, track := range tracks {
 		if err := writeInstrumentTrack(writer, plan, opts, track); err != nil {
+			return err
+		}
+	}
+	if len(tempoPoints) > 1 {
+		if err := writeTempoTrack(writer, plan, tempoPoints); err != nil {
 			return err
 		}
 	}
@@ -296,7 +321,7 @@ func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions
 
 func headBPM(plan *tracker.Plan) float64 {
 	if plan != nil && len(plan.Tempo) > 0 {
-		return plan.Tempo[0].BPMLmms
+		return tempoValue(plan.Tempo[0])
 	}
 	return 125
 }
