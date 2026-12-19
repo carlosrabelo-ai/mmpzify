@@ -1,10 +1,10 @@
 # mmpzify
 
-A Go CLI that converts 31-sample ProTracker MOD and 4-channel 15-sample SoundTracker MOD files into LMMS `.mmp` (schema 1.2) projects with external 16-bit WAV samples.
+A Go CLI that converts 31-sample ProTracker MOD, 4-channel 15-sample SoundTracker MOD, and ScreamTracker III (S3M) modules into LMMS `.mmp` (schema 1.2) projects with external 16-bit WAV samples.
 
 ## Highlights
 
-- 31-sample ProTracker MOD and 4-channel 15-sample SoundTracker MOD input.
+- 31-sample ProTracker MOD, 4-channel 15-sample SoundTracker MOD, and ScreamTracker III (S3M) input.
 - LMMS schema 1.2 `.mmp` output with external 16-bit PCM WAV samples.
 - Notes, tempo automation, sample loops, volume and pan automation, pitch effects, sample offsets, retrigger, and note delay.
 - `inspect` and `plan` debugging commands.
@@ -43,12 +43,14 @@ Supported inputs:
 | `<dd>CH` or `<dd>CN` (`dd` is `10`..`32`) | `dd` |
 
 - 15-sample SoundTracker MOD files: 4 channels, 15 samples, no format magic, 64 rows per pattern.
+- ScreamTracker III (S3M) modules, detected by content (`0x1A`/`0x10` header bytes and `SCRM` signature at `0x2C`) regardless of filename extension: packed patterns, order lists, unpacked mono 8-bit PCM samples, and effects `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
 
 Limitations:
 
 - `FLT8` split layouts are rejected.
 - 15-sample SoundTracker support covers the 4-channel layout only; other 15-sample channel counts are unsupported (`--assume-channels` remains a CLI override).
-- MED, DigiBooster, Sonic Arranger, synth/chip formats, XM, S3M, and IT are unsupported.
+- MED, DigiBooster, Sonic Arranger, synth/chip formats, XM, and IT are unsupported.
+- S3M support covers unpacked mono 8-bit PCM and active PCM channels; OPL/Adlib instruments are skipped with a warning, Adlib channel settings are ignored with a warning, DP30ADPCM/stereo/16-bit samples are rejected (`E_UNSUPPORTED_S3M_SAMPLE`), and unsupported S3M commands are reported as warnings.
 - Output is `.mmp` schema 1.2 only: no `.mmpz`, no schema 1.3, and no embedded samples.
 - `convert` accepts one or more positional input files (for example a shell-expanded glob), but directory scanning, recursive traversal, output-directory batch mode, parallel jobs, watch mode, and dry-run are not supported.
 - Unsupported effects and out-of-range values are reported as diagnostics.
@@ -65,6 +67,9 @@ Limitations:
 ./bin/mmpzify inspect testdata/mod/fifteen_sample.mod
 ./bin/mmpzify plan testdata/mod/fifteen_sample.mod
 ./bin/mmpzify convert testdata/mod/fifteen_sample.mod --output build/fifteen.mmp
+./bin/mmpzify inspect testdata/s3m/one_sample.s3m
+./bin/mmpzify plan testdata/s3m/one_sample.s3m
+./bin/mmpzify convert testdata/s3m/one_sample.s3m --output build/s3m.mmp
 ./bin/mmpzify convert ~/mod/*.mod --overwrite
 ```
 
@@ -85,7 +90,7 @@ Flags:
 | `--sample-dir <dir>` | default output folder, or `<output stem>.samples` with `--output` | Shared external WAV directory for all inputs |
 | `--wav-rate <hz>` | `0` | Override WAV sample rate (`0` uses the sample rate) |
 | `--interp 0\|1\|2` | `1` | AFP interpolation mode |
-| `--assume-channels N` | `0` | Override MOD channel count (`1..32`) |
+| `--assume-channels N` | `0` | Override MOD channel count (`1..32`); ignored for S3M |
 | `--dxx-wrap` | off | Wrap `Dxx` on the last order to order 0 |
 | `--max-rows N` | `1000000` | Sequencer row safety limit |
 | `--strict` | off | Promote warnings to errors |
@@ -124,6 +129,7 @@ Project layout:
 │       ├── cli/
 │       ├── tracker/
 │       ├── mod/
+│       ├── s3m/
 │       ├── sequencer/
 │       ├── lmms/
 │       ├── wav/
@@ -131,7 +137,8 @@ Project layout:
 │       ├── textcodec/
 │       └── version/
 ├── testdata/
-│   └── mod/
+│   ├── mod/
+│   └── s3m/
 ├── specs/
 │   ├── INDEX.md
 │   └── 000-constitution.md

@@ -1,10 +1,10 @@
 # mmpzify
 
-Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples e SoundTracker MOD de 4 canais e 15 samples em projetos LMMS `.mmp` (schema 1.2) com samples WAV externos de 16 bits.
+Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples, SoundTracker MOD de 4 canais e 15 samples e módulos ScreamTracker III (S3M) em projetos LMMS `.mmp` (schema 1.2) com samples WAV externos de 16 bits.
 
 ## Destaques
 
-- Entrada ProTracker MOD de 31 samples e SoundTracker MOD de 4 canais e 15 samples.
+- Entrada ProTracker MOD de 31 samples, SoundTracker MOD de 4 canais e 15 samples e módulos ScreamTracker III (S3M).
 - Saída LMMS `.mmp` schema 1.2 com samples WAV PCM externos de 16 bits.
 - Notas, automação de tempo, loops de sample, automação de volume e pan, efeitos de pitch, offsets de sample, retrigger e atraso de nota.
 - Comandos de depuração `inspect` e `plan`.
@@ -43,12 +43,14 @@ Entradas suportadas:
 | `<dd>CH` ou `<dd>CN` (`dd` é `10`..`32`) | `dd` |
 
 - Arquivos SoundTracker MOD de 15 samples: 4 canais, 15 samples, sem magic, 64 linhas por pattern.
+- Módulos ScreamTracker III (S3M), detectados pelo conteúdo (`0x1A`/`0x10` nos bytes de header e assinatura `SCRM` em `0x2C`) independentemente da extensão do arquivo: patterns empacotados, listas de ordem, samples PCM mono de 8 bits não empacotados e efeitos `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
 
 Limitações:
 
 - Layouts `FLT8` são rejeitados.
 - O suporte a SoundTracker de 15 samples cobre somente o layout de 4 canais; outras contagens de canais nesse formato não são suportadas (`--assume-channels` continua sendo uma sobreposição da CLI).
-- MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM, S3M e IT não são suportados.
+- MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM e IT não são suportados.
+- O suporte a S3M cobre PCM mono de 8 bits não empacotado e canais PCM ativos; instrumentos OPL/Adlib são ignorados com aviso, configurações de canal Adlib são ignoradas com aviso, samples DP30ADPCM/estéreo/16 bits são rejeitados (`E_UNSUPPORTED_S3M_SAMPLE`) e comandos S3M não suportados são reportados como avisos.
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
 - O `convert` aceita um ou mais arquivos de entrada posicionais (por exemplo, um glob expandido pelo shell), mas varredura de diretórios, travessia recursiva, modo batch com diretório de saída, jobs paralelos, watch mode e dry-run não são suportados.
 - Efeitos não suportados e valores fora de faixa são reportados como diagnósticos.
@@ -65,6 +67,9 @@ Limitações:
 ./bin/mmpzify inspect testdata/mod/fifteen_sample.mod
 ./bin/mmpzify plan testdata/mod/fifteen_sample.mod
 ./bin/mmpzify convert testdata/mod/fifteen_sample.mod --output build/fifteen.mmp
+./bin/mmpzify inspect testdata/s3m/one_sample.s3m
+./bin/mmpzify plan testdata/s3m/one_sample.s3m
+./bin/mmpzify convert testdata/s3m/one_sample.s3m --output build/s3m.mmp
 ./bin/mmpzify convert ~/mod/*.mod --overwrite
 ```
 
@@ -85,7 +90,7 @@ Flags:
 | `--sample-dir <dir>` | pasta de saída padrão, ou `<output stem>.samples` com `--output` | Diretório compartilhado de WAVs externos para todos os inputs |
 | `--wav-rate <hz>` | `0` | Sobrescreve a taxa de amostragem do WAV (`0` usa a taxa do sample) |
 | `--interp 0\|1\|2` | `1` | Modo de interpolação do AFP |
-| `--assume-channels N` | `0` | Sobrescreve a contagem de canais do MOD (`1..32`) |
+| `--assume-channels N` | `0` | Sobrescreve a contagem de canais do MOD (`1..32`); ignorado para S3M |
 | `--dxx-wrap` | desligado | Faz `Dxx` na última ordem voltar à ordem 0 |
 | `--max-rows N` | `1000000` | Limite de segurança de linhas do sequenciador |
 | `--strict` | desligado | Promove avisos a erros |
@@ -124,6 +129,7 @@ Estrutura do projeto:
 │       ├── cli/
 │       ├── tracker/
 │       ├── mod/
+│       ├── s3m/
 │       ├── sequencer/
 │       ├── lmms/
 │       ├── wav/
@@ -131,7 +137,8 @@ Estrutura do projeto:
 │       ├── textcodec/
 │       └── version/
 ├── testdata/
-│   └── mod/
+│   ├── mod/
+│   └── s3m/
 ├── specs/
 │   ├── INDEX.md
 │   └── 000-constitution.md

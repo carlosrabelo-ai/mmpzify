@@ -1,6 +1,6 @@
 # 015 — ScreamTracker III (S3M) input
 
-- Status: `implementing`
+- Status: `done`
 - Depends on: `006`, `008`, `010`, `011`, `012`, `014`
 
 ## Goal
@@ -382,4 +382,4 @@ Check a box only in the change that implements that task. One change implements 
 - [x] 015.4 Unpack S3M packed patterns into tracker cells — row/channel tokens, channel compaction, note-to-period mapping, instrument bounds, and cell fields; `pattern_test.go` pattern tests pass.
 - [x] 015.5 Map S3M commands into sequencer effects — A/B/C/D/E/F/G/H/J/O/T/X table, unsupported-effect warnings, and `plan` integration; `TestEffectMapping`, `TestS3MWarnings`, and `TestPlanS3MFixture` pass.
 - [x] 015.6 Wire S3M dispatch through `inspect`, `plan`, and `convert` — format precedence, misnamed `.mod` input, strict promotion, WAV export, and exit codes; `s3m_test.go` CLI tests pass.
-- [ ] 015.7 Update `README.md` and `README-PT.md` for S3M input — supported formats table, S3M subset/limitations, command examples, and matching Portuguese sections.
+- [x] 015.7 Update `README.md` and `README-PT.md` for S3M input — supported formats table, S3M subset/limitations, command examples, and matching Portuguese sections.

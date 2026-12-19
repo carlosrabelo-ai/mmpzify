@@ -51,7 +51,7 @@ Gates:
 | 012 | `done` | 002, 011 | [Documentation](012-documentation.md) |
 | 013 | `done` | 003, 004, 006, 011, 012 | [15-sample SoundTracker MOD](013-15-sample-soundtracker.md) |
 | 014 | `done` | 013 | [Multi-file convert](014-multi-file-convert.md) |
-| 015 | `implementing` | 006, 008, 010, 011, 012, 014 | [ScreamTracker III input](015-s3m-input.md) |
+| 015 | `done` | 006, 008, 010, 011, 012, 014 | [ScreamTracker III input](015-s3m-input.md) |
 | 016 | `specified` | 004, 013, 014, 015 | [Diagnostic scope and attribution](016-diagnostic-scope-and-attribution.md) |
 | 017 | `specified` | 009, 010, 011 | [Remaining MOD effect semantics](017-remaining-mod-effects.md) |
 | 018 | `specified` | 009, 010, 011, 017 | [Filter and sample-loop emulation](018-filter-and-sample-loop-emulation.md) |
