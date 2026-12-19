@@ -134,10 +134,11 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	}
 
 	exitCode := 0
+	multi := len(inputs) > 1
 	for _, input := range inputs {
 		code := convertOne(
 			input, output, sampleDir, wavRate, interp, overwrite, jsonOutput, strict,
-			parseOptions, seqOptions, stdout, stderr,
+			parseOptions, seqOptions, multi, stdout, stderr,
 		)
 		if code != 0 && exitCode == 0 {
 			exitCode = code
@@ -146,14 +147,14 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	return exitCode
 }
 
-func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, interp int, overwrite, jsonOutput, strict bool, parseOptions mod.Options, seqOptions sequencer.Options, stdout, stderr io.Writer) int {
+func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, interp int, overwrite, jsonOutput, strict bool, parseOptions mod.Options, seqOptions sequencer.Options, multi bool, stdout, stderr io.Writer) int {
 	output := requestedOutput
 	if output == "" {
 		output = defaultMMPOutput(input)
 	}
 
 	if !strings.EqualFold(filepath.Ext(output), ".mmp") {
-		printDiagnostics(stderr, []diag.Diagnostic{{
+		printInputDiagnostics(stderr, input, multi, []diag.Diagnostic{{
 			Code:     "E_BAD_FORMAT",
 			Severity: diag.Error,
 			Message:  fmt.Sprintf("output path must end with .mmp: %s", output),
@@ -161,7 +162,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 		return 2
 	}
 	if samePath(input, output) {
-		printDiagnostics(stderr, []diag.Diagnostic{{
+		printInputDiagnostics(stderr, input, multi, []diag.Diagnostic{{
 			Code:     "E_OUTPUT_IS_INPUT",
 			Severity: diag.Error,
 			Message:  "output resolves to the input file",
@@ -170,7 +171,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 	}
 	if !overwrite {
 		if _, err := os.Stat(output); err == nil {
-			printDiagnostics(stderr, []diag.Diagnostic{{
+			printInputDiagnostics(stderr, input, multi, []diag.Diagnostic{{
 				Code:     "E_OUTPUT_EXISTS",
 				Severity: diag.Error,
 				Message:  fmt.Sprintf("output %s already exists", output),
@@ -181,9 +182,9 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 
 	project, diagnostics, err := parseModuleFile(input, parseOptions)
 	if err != nil {
-		printDiagnostics(stderr, diagnostics)
+		printInputDiagnostics(stderr, input, multi, diagnostics)
 		if len(diagnostics) == 0 {
-			fmt.Fprintf(stderr, "mmpzify: %v\n", err)
+			printInputError(stderr, input, multi, err)
 			return 3
 		}
 		return exitCodeForDiagnostics(diagnostics)
@@ -195,7 +196,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 	if strict {
 		promoteStrictWarnings(diagnostics)
 	}
-	printDiagnostics(stderr, diagnostics)
+	printInputDiagnostics(stderr, input, multi, diagnostics)
 	if code := exitCodeForDiagnostics(diagnostics); code != 0 {
 		return code
 	}
@@ -219,13 +220,13 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 		Overwrite:   overwrite,
 	}
 	if err := lmms.Export(plan, exportOptions); err != nil {
-		fmt.Fprintf(stderr, "mmpzify: %v\n", err)
+		printInputError(stderr, input, multi, err)
 		return 5
 	}
 
 	info, err := os.Stat(output)
 	if err != nil {
-		fmt.Fprintf(stderr, "mmpzify: %v\n", err)
+		printInputError(stderr, input, multi, err)
 		return 5
 	}
 	if jsonOutput {
@@ -241,7 +242,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 			Warnings: warnings,
 		}
 		if err := json.NewEncoder(stdout).Encode(result); err != nil {
-			fmt.Fprintf(stderr, "mmpzify: %v\n", err)
+			printInputError(stderr, input, multi, err)
 			return 5
 		}
 		return 0
@@ -261,6 +262,24 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 func defaultMMPOutput(input string) string {
 	stem := strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
 	return filepath.Join(filepath.Dir(input), stem, stem+".mmp")
+}
+
+func printInputDiagnostics(w io.Writer, input string, multi bool, diagnostics []diag.Diagnostic) {
+	if !multi {
+		printDiagnostics(w, diagnostics)
+		return
+	}
+	for _, diagnostic := range diagnostics {
+		fmt.Fprintf(w, "mmpzify: %s: %s: %s\n", input, diagnostic.Code, diagnostic.Message)
+	}
+}
+
+func printInputError(w io.Writer, input string, multi bool, err error) {
+	if multi {
+		fmt.Fprintf(w, "mmpzify: %s: %v\n", input, err)
+		return
+	}
+	fmt.Fprintf(w, "mmpzify: %v\n", err)
 }
 
 func samePath(input, output string) bool {

@@ -383,3 +383,146 @@ func TestMultipleInputsJSONLines(t *testing.T) {
 		}
 	}
 }
+
+func writeWarnFixture(t *testing.T, dir, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "mod", "one_sample.mod"))
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	data = append(data, 0xAA)
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	return path
+}
+
+func TestMultipleInputsDiagnosticsPrefixed(t *testing.T) {
+	dir := t.TempDir()
+	first := writeWarnFixture(t, dir, "first.mod")
+	second := writeWarnFixture(t, dir, "second.mod")
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{first, second}, &stdout, &stderr); code != 0 {
+		t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+	}
+	lines := strings.Split(strings.TrimSuffix(stderr.String(), "\n"), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("stderr lines = %d, want 2: %q", len(lines), stderr.String())
+	}
+	for i, input := range []string{first, second} {
+		prefix := "mmpzify: " + input + ": W_UNUSED_BYTES:"
+		if !strings.HasPrefix(lines[i], prefix) {
+			t.Fatalf("line %d = %q, want prefix %q", i, lines[i], prefix)
+		}
+	}
+	if strings.Count(stdout.String(), "convert: wrote ") != 2 {
+		t.Fatalf("stdout = %q, want both success summaries", stdout.String())
+	}
+}
+
+func TestMultipleInputsReadErrorPrefixed(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing.mod")
+	valid := copyNamedFixture(t, dir, "one_sample.mod", "second.mod")
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{missing, valid}, &stdout, &stderr); code != 3 {
+		t.Fatalf("runConvert() = %d, want 3; stderr = %q", code, stderr.String())
+	}
+	prefix := "mmpzify: " + missing + ": "
+	if !strings.HasPrefix(stderr.String(), prefix) {
+		t.Fatalf("stderr = %q, want prefix %q", stderr.String(), prefix)
+	}
+	if !strings.Contains(stderr.String(), "open "+missing) {
+		t.Fatalf("stderr = %q, want read error text", stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "convert: wrote "+filepath.Join(dir, "second", "second.mmp")) {
+		t.Fatalf("stdout = %q, want valid input summary", stdout.String())
+	}
+}
+
+func TestMultipleInputsUsageErrorsUnprefixed(t *testing.T) {
+	dir := t.TempDir()
+	valid := copyNamedFixture(t, dir, "one_sample.mod", "valid.mod")
+	subdir := filepath.Join(dir, "nested")
+	if err := os.Mkdir(subdir, 0o755); err != nil {
+		t.Fatalf("Mkdir() error = %v", err)
+	}
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "directory", args: []string{valid, subdir}, want: "mmpzify: directory inputs are not supported\n"},
+		{name: "unknown flag", args: []string{valid, "--bogus"}, want: "mmpzify: unknown argument: --bogus\n"},
+		{name: "output with two inputs", args: []string{valid, valid, "--output", filepath.Join(dir, "out.mmp")}, want: "mmpzify: --output requires a single input\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := runConvert(tt.args, &stdout, &stderr); code != 2 {
+				t.Fatalf("runConvert() = %d, want 2; stderr = %q", code, stderr.String())
+			}
+			if stdout.Len() != 0 {
+				t.Fatalf("stdout = %q, want empty", stdout.String())
+			}
+			if stderr.String() != tt.want {
+				t.Fatalf("stderr = %q, want %q", stderr.String(), tt.want)
+			}
+		})
+	}
+}
+
+func TestSingleInputDiagnosticsUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	data := readFixture(t)
+	copy(data[0x438:0x43C], "ZZZZ")
+	path := filepath.Join(dir, "song.mod")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{path}, &stdout, &stderr); code != 4 {
+		t.Fatalf("runConvert() = %d, want 4; stderr = %q", code, stderr.String())
+	}
+	const want = "mmpzify: E_BAD_MAGIC: unknown MOD magic \"ZZZZ\"\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestMultipleInputsJSONStdoutUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	first := writeWarnFixture(t, dir, "first.mod")
+	second := writeWarnFixture(t, dir, "second.mod")
+	var stdout, stderr bytes.Buffer
+	if code := runConvert([]string{first, second, "--json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+	}
+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("JSON lines = %d, want 2\n%s", len(lines), stdout.String())
+	}
+	for i, line := range lines {
+		if !strings.HasPrefix(line, `{"ok":true,"output":"`) {
+			t.Fatalf("line %d = %q, want clean JSON object", i, line)
+		}
+		var result convertResult
+		if err := json.Unmarshal([]byte(line), &result); err != nil {
+			t.Fatalf("line %d json.Unmarshal() error = %v", i, err)
+		}
+		stem := "first"
+		if i == 1 {
+			stem = "second"
+		}
+		if result.Output != filepath.Join(dir, stem, stem+".mmp") {
+			t.Fatalf("line %d output = %q", i, result.Output)
+		}
+	}
+	stderrLines := strings.Split(strings.TrimSuffix(stderr.String(), "\n"), "\n")
+	if len(stderrLines) != 2 ||
+		!strings.HasPrefix(stderrLines[0], "mmpzify: "+first+": ") ||
+		!strings.HasPrefix(stderrLines[1], "mmpzify: "+second+": ") {
+		t.Fatalf("stderr = %q, want per-input prefixes", stderr.String())
+	}
+}
