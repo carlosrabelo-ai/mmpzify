@@ -1,10 +1,10 @@
 # mmpzify
 
-Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples em projetos LMMS `.mmp` (schema 1.2) com samples WAV externos de 16 bits.
+Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples e SoundTracker MOD de 4 canais e 15 samples em projetos LMMS `.mmp` (schema 1.2) com samples WAV externos de 16 bits.
 
 ## Destaques
 
-- Entrada ProTracker MOD de 31 samples.
+- Entrada ProTracker MOD de 31 samples e SoundTracker MOD de 4 canais e 15 samples.
 - Saída LMMS `.mmp` schema 1.2 com samples WAV PCM externos de 16 bits.
 - Notas, automação de tempo, loops de sample, automação de volume e pan, efeitos de pitch, offsets de sample, retrigger e atraso de nota.
 - Comandos de depuração `inspect` e `plan`.
@@ -29,7 +29,9 @@ make quality
 
 ## Entradas Suportadas e Limitações
 
-Valores mágicos MOD suportados e contagens de canais:
+Entradas suportadas:
+
+- Arquivos ProTracker MOD de 31 samples com os seguintes valores mágicos e contagens de canais:
 
 | Mágica | Canais |
 | --- | ---: |
@@ -40,9 +42,12 @@ Valores mágicos MOD suportados e contagens de canais:
 | `<d>CHN` (`d` é `1`..`9`) | `d` |
 | `<dd>CH` ou `<dd>CN` (`dd` é `10`..`32`) | `dd` |
 
+- Arquivos SoundTracker MOD de 15 samples: 4 canais, 15 samples, sem magic, 64 linhas por pattern.
+
 Limitações:
 
-- Layouts SoundTracker de 15 samples e `FLT8` são rejeitados.
+- Layouts `FLT8` são rejeitados.
+- O suporte a SoundTracker de 15 samples cobre somente o layout de 4 canais; outras contagens de canais nesse formato não são suportadas (`--assume-channels` continua sendo uma sobreposição da CLI).
 - MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM, S3M e IT não são suportados.
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
 - Um arquivo de entrada por `convert`; conversão em lote e de diretórios não são suportadas.
@@ -57,6 +62,9 @@ Limitações:
 ./bin/mmpzify plan testdata/mod/one_sample.mod
 ./bin/mmpzify convert testdata/mod/one_sample.mod
 ./bin/mmpzify convert testdata/mod/one_sample.mod --output build/song.mmp
+./bin/mmpzify inspect testdata/mod/fifteen_sample.mod
+./bin/mmpzify plan testdata/mod/fifteen_sample.mod
+./bin/mmpzify convert testdata/mod/fifteen_sample.mod --output build/fifteen.mmp
 ```
 
 - Regra de saída padrão: `<input stem>.mmp` ao lado do arquivo de entrada.
