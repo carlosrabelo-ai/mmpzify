@@ -1,6 +1,8 @@
 package lmms
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -100,6 +102,118 @@ func TestSingleSampleTrackName(t *testing.T) {
 			if track.Name != "Channel 3" {
 				t.Fatalf("channel 2 track name = %q, want %q", track.Name, "Channel 3")
 			}
+		}
+	}
+}
+
+func variantLayoutPlan() *tracker.Plan {
+	pcm := make([]byte, 512)
+	for i := range pcm {
+		pcm[i] = byte(i)
+	}
+	samples := make([]tracker.Sample, 2)
+	samples[1] = tracker.Sample{
+		Index: 1, Name: "drum", Length: 512, PCM: pcm,
+		BitDepth: 8, Channels: 1, Rate: 44100, Volume: 64,
+		LoopStart: 0, LoopLength: 512, LoopEnabled: true,
+	}
+	variant := samples[1]
+	variant.PCM = append([]byte(nil), pcm[256:]...)
+	variant.Length = 256
+	variant.LoopEnabled = false
+	variant.LoopLength = 0
+	return &tracker.Plan{
+		Project: &tracker.Project{Channels: 2, Samples: samples},
+		UsedPairs: []tracker.Pair{
+			{Channel: 0, Sample: 1, Offset: 0},
+			{Channel: 0, Sample: 1, Offset: 256},
+			{Channel: 1, Sample: 1, Offset: 256},
+		},
+		Variants: []tracker.SampleVariant{
+			{Channel: 0, Sample: 1, Offset: 256, Data: variant},
+		},
+		Channels: []tracker.ChannelPlan{
+			{Index: 0, Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1, Offset: 0, Key: 57, Volume: 64, SampleVolume: 64, Duration: 12},
+				{Kind: tracker.EventNoteOn, Tick: 12, Channel: 0, Sample: 1, Offset: 256, Key: 60, Volume: 64, SampleVolume: 64, Duration: 12},
+			}},
+			{Index: 1, Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 1, Sample: 1, Offset: 256, Key: 62, Volume: 64, SampleVolume: 64, Duration: 12},
+			}},
+		},
+		TotalTicks: 192,
+	}
+}
+
+func TestOffsetVariantTrackAndWAVNames(t *testing.T) {
+	plan := variantLayoutPlan()
+	instruments, diagnostics := buildInstruments(plan)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v, want none", diagnostics)
+	}
+	if len(instruments) != 2 || instruments[0].Name != "S01" || instruments[1].Name != "S01 @256" {
+		t.Fatalf("instruments = %+v, want S01 and S01 @256", instruments)
+	}
+	tracks, diagnostics := buildTracks(plan)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v, want none", diagnostics)
+	}
+	wantNames := []string{"Channel 1 · S01", "Channel 1 · S01 @256", "Channel 2"}
+	if len(tracks) != len(wantNames) {
+		t.Fatalf("tracks = %d, want %d", len(tracks), len(wantNames))
+	}
+	for i, name := range wantNames {
+		if tracks[i].Name != name {
+			t.Fatalf("track[%d] = %q, want %q", i, tracks[i].Name, name)
+		}
+	}
+	if tracks[0].Data == nil || tracks[0].Data.Length != 512 ||
+		tracks[1].Data == nil || tracks[1].Data.Length != 256 ||
+		tracks[2].Data == nil || tracks[2].Data.Length != 256 {
+		t.Fatalf("track data lengths = %v/%v/%v, want 512/256/256", tracks[0].Data, tracks[1].Data, tracks[2].Data)
+	}
+
+	dir := t.TempDir()
+	sampleDir := filepath.Join(dir, "samples")
+	output := filepath.Join(dir, "offsets.mmp")
+	if err := Export(plan, ExportOptions{
+		OutputPath: output,
+		SampleDir:  sampleDir,
+		SourceName: "offsets",
+		Interp:     1,
+	}); err != nil {
+		t.Fatalf("Export() error = %v", err)
+	}
+	baseWav := filepath.Join(sampleDir, "offsets_S01.wav")
+	variantWav := filepath.Join(sampleDir, "offsets_S01_@256.wav")
+	baseInfo, err := os.Stat(baseWav)
+	if err != nil {
+		t.Fatalf("Stat(base WAV) error = %v", err)
+	}
+	variantInfo, err := os.Stat(variantWav)
+	if err != nil {
+		t.Fatalf("Stat(variant WAV) error = %v", err)
+	}
+	if baseInfo.Size() <= variantInfo.Size() {
+		t.Fatalf("WAV sizes = base %d variant %d, want variant shorter", baseInfo.Size(), variantInfo.Size())
+	}
+	projectData, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatalf("ReadFile(output) error = %v", err)
+	}
+	text := string(projectData)
+	absVariant, err := filepath.Abs(variantWav)
+	if err != nil {
+		t.Fatalf("Abs() error = %v", err)
+	}
+	for _, part := range []string{
+		`name="Channel 1 · S01"`,
+		`name="Channel 1 · S01 @256"`,
+		`name="Channel 2"`,
+		`src="` + absVariant + `"`,
+	} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("XML missing %q\n%s", part, text)
 		}
 	}
 }

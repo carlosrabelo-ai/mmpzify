@@ -105,7 +105,8 @@ func TestConvertInstrumentSummary(t *testing.T) {
 	}
 	want := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\n" +
 		"instruments: 1 external -> " + sampleDir + "\n" +
-		"instrument tracks: 1\n"
+		"instrument tracks: 1\n" +
+		"sample variants: 0 (limit 64)\n"
 	if stdout.String() != want {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 	}

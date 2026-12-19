@@ -229,6 +229,11 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	instruments, tracks := lmms.LayoutCounts(plan)
 	fmt.Fprintf(stdout, "instruments: %d external -> %s\n", instruments, sampleDir)
 	fmt.Fprintf(stdout, "instrument tracks: %d\n", tracks)
+	variantLimit := seqOptions.MaxSampleVariants
+	if variantLimit <= 0 {
+		variantLimit = 64
+	}
+	fmt.Fprintf(stdout, "sample variants: %d (limit %d)\n", len(plan.Variants), variantLimit)
 	return 0
 }
 
