@@ -1,3 +1,135 @@
 # mmpzify
 
-Conversor de linha de comando de módulos ProTracker MOD para projetos LMMS `.mmp`.
+Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples em projetos LMMS `.mmp` (schema 1.2) com samples WAV externos de 16 bits.
+
+## Destaques
+
+- Entrada ProTracker MOD de 31 samples.
+- Saída LMMS `.mmp` schema 1.2 com samples WAV PCM externos de 16 bits.
+- Notas, automação de tempo, loops de sample, automação de volume e pan, efeitos de pitch, offsets de sample, retrigger e atraso de nota.
+- Comandos de depuração `inspect` e `plan`.
+- XML determinístico e gravação atômica da saída.
+- Códigos de diagnóstico e códigos de saída estáveis.
+
+## Requisitos
+
+- Go 1.23+
+- GNU Make
+- LMMS 1.2.2+ apenas para verificações opcionais de reprodução
+
+## Build e Testes
+
+```bash
+make build
+make test
+make quality
+```
+
+`make build` gera o binário em `bin/mmpzify`. `make install` instala em `~/.local/bin`, e `make uninstall` remove o binário instalado.
+
+## Entradas Suportadas e Limitações
+
+Valores mágicos MOD suportados e contagens de canais:
+
+| Mágica | Canais |
+| --- | ---: |
+| `M.K.`, `M!K!`, `M&K!`, `N.T.`, `4CHN`, `FLT4` | 4 |
+| `6CHN` | 6 |
+| `8CHN`, `CD81`, `OKTA`, `OCTA` | 8 |
+| `TDZ1`, `TDZ2`, `TDZ3` | 1, 2, 3 |
+| `<d>CHN` (`d` é `1`..`9`) | `d` |
+| `<dd>CH` ou `<dd>CN` (`dd` é `10`..`32`) | `dd` |
+
+Limitações:
+
+- Layouts SoundTracker de 15 samples e `FLT8` são rejeitados.
+- MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM, S3M e IT não são suportados.
+- A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
+- Um arquivo de entrada por `convert`; conversão em lote e de diretórios não são suportadas.
+- Efeitos não suportados e valores fora de faixa são reportados como diagnósticos.
+
+## Uso da CLI
+
+```bash
+./bin/mmpzify --version
+./bin/mmpzify inspect testdata/mod/one_sample.mod
+./bin/mmpzify plan testdata/mod/one_sample.mod
+./bin/mmpzify convert testdata/mod/one_sample.mod
+./bin/mmpzify convert testdata/mod/one_sample.mod --output build/song.mmp
+```
+
+- Regra de saída padrão: `<input stem>.mmp` ao lado do arquivo de entrada.
+- Diretório padrão de samples: `<output stem>.samples`.
+
+Flags:
+
+| Flag | Padrão | Significado |
+| --- | --- | --- |
+| `--output`, `-o <path>` | `<input stem>.mmp` ao lado da entrada | Caminho de saída `.mmp` |
+| `--sample-dir <dir>` | `<output stem>.samples` | Diretório de WAVs externos |
+| `--wav-rate <hz>` | `0` | Sobrescreve a taxa de amostragem do WAV (`0` usa a taxa do sample) |
+| `--interp 0\|1\|2` | `1` | Modo de interpolação do AFP |
+| `--assume-channels N` | `0` | Sobrescreve a contagem de canais do MOD (`1..32`) |
+| `--dxx-wrap` | desligado | Faz `Dxx` na última ordem voltar à ordem 0 |
+| `--max-rows N` | `1000000` | Limite de segurança de linhas do sequenciador |
+| `--strict` | desligado | Promove avisos a erros |
+| `--json` | desligado | Imprime saída legível por máquina |
+| `--overwrite` | desligado | Substitui arquivo de saída ou sample existente |
+
+Códigos de saída:
+
+| Código | Significado |
+| ---: | --- |
+| `0` | Sucesso |
+| `2` | Uso ou argumentos inválidos |
+| `3` | Entrada ausente ou ilegível |
+| `4` | Erro de parsing ou sequenciamento (incluindo avisos promovidos por strict) |
+| `5` | Erro de exportação ou gravação |
+| `7` | Limite de segurança excedido (`E_INPUT_TOO_LARGE`, `E_ROW_LIMIT`, `E_XML_TOO_LARGE`) |
+
+## Compatibilidade com LMMS
+
+Projetos schema 1.2 funcionam no LMMS 1.2.2 ou mais recente. Caminhos WAV externos são gravados como caminhos absolutos. Abra o `.mmp` gerado manualmente no LMMS e pressione play para verificar a reprodução.
+
+## Desenvolvimento
+
+Estrutura do projeto:
+
+```text
+.
+├── go.mod
+├── Makefile
+├── .make/
+├── bin/
+├── LICENSE
+├── mmpzify/
+│   ├── cmd/mmpzify/main.go
+│   └── internal/
+│       ├── cli/
+│       ├── tracker/
+│       ├── mod/
+│       ├── sequencer/
+│       ├── lmms/
+│       ├── wav/
+│       ├── diag/
+│       ├── textcodec/
+│       └── version/
+├── testdata/
+│   └── mod/
+├── specs/
+│   ├── INDEX.md
+│   └── 000-constitution.md
+├── README.md
+└── README-PT.md
+```
+
+A suíte de especificações fica em `specs/`; comece por `specs/INDEX.md` e `specs/000-constitution.md`.
+
+```bash
+go test ./...
+make quality
+```
+
+## Licença
+
+Licença MIT. Veja [LICENSE](LICENSE).
