@@ -67,6 +67,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if args[0] == "plan" {
 		return runPlan(args[1:], stdout, stderr)
 	}
+	if args[0] == "convert" {
+		return runConvert(args[1:], stdout, stderr)
+	}
 	fmt.Fprintf(stderr, "mmpzify: unknown argument: %s\n", args[0])
 	return 2
 }
