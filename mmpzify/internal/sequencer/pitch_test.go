@@ -62,3 +62,65 @@ func TestDetuneClampWarning(t *testing.T) {
 		t.Fatalf("applyDetune(200) = %d/%v/%v, want 127/60/true", key, detune, clamped)
 	}
 }
+
+func TestEffectDetunePointApplication(t *testing.T) {
+	event := tracker.Event{Tick: 12, Key: 57, Detune: 0.25}
+	points := []pitchTick{
+		{Tick: 0, Period: 428},
+		{Tick: 1, Period: 428},
+		{Tick: 2, Period: 428},
+		{Tick: 5, Period: 856},
+	}
+	applyPitchPoints(&event, points, 12, 12, 6, 1)
+	if len(event.DetunePoints) != 4 {
+		t.Fatalf("points = %+v, want 4", event.DetunePoints)
+	}
+	wantTicks := []int{0, 2, 4, 10}
+	wantValues := []float64{0, 0, 0, -12}
+	for i := range wantTicks {
+		if event.DetunePoints[i].Tick != wantTicks[i] || math.Abs(event.DetunePoints[i].Value-wantValues[i]) > 1e-9 || event.DetunePoints[i].Prog != 1 {
+			t.Fatalf("point %d = %+v, want tick %d value %v prog 1", i, event.DetunePoints[i], wantTicks[i], wantValues[i])
+		}
+	}
+
+	existing := tracker.Event{Tick: 0, Key: 57, Detune: 0.5, DetunePoints: []tracker.DetunePoint{{Tick: 0, Value: 0.5, Prog: 1}}}
+	applyPitchPoints(&existing, []pitchTick{{Tick: 0, Period: 428}, {Tick: 1, Period: 428}, {Tick: 2, Period: 428}, {Tick: 3, Period: 428}}, 0, 12, 6, 1)
+	if len(existing.DetunePoints) != 4 {
+		t.Fatalf("existing points = %+v, want 4", existing.DetunePoints)
+	}
+	for i, tick := range []int{0, 2, 4, 6} {
+		if existing.DetunePoints[i].Tick != tick || existing.DetunePoints[i].Value != 0 {
+			t.Fatalf("existing point %d = %+v, want tick %d value 0", i, existing.DetunePoints[i], tick)
+		}
+	}
+
+	skipped := tracker.Event{Tick: 17, Key: 57, Detune: 0.1}
+	applyPitchPoints(&skipped, []pitchTick{
+		{Tick: 0, Period: 856}, {Tick: 1, Period: 856}, {Tick: 2, Period: 856},
+		{Tick: 3, Period: 856}, {Tick: 4, Period: 856}, {Tick: 5, Period: 856},
+	}, 12, 12, 6, 1)
+	if len(skipped.DetunePoints) != 4 {
+		t.Fatalf("skipped points = %+v, want base + 3 positive relative points", skipped.DetunePoints)
+	}
+	if skipped.DetunePoints[0].Tick != 0 || skipped.DetunePoints[0].Value != 0.1 || skipped.DetunePoints[0].Prog != 1 {
+		t.Fatalf("base point = %+v, want tick 0 value 0.1 prog 1", skipped.DetunePoints[0])
+	}
+	for i, tick := range []int{1, 3, 5} {
+		if skipped.DetunePoints[i+1].Tick != tick {
+			t.Fatalf("skipped point %d = %+v, want tick %d", i, skipped.DetunePoints[i+1], tick)
+		}
+	}
+
+	if got := detuneForPeriod(856, 57); math.Abs(got+12) > 1e-9 {
+		t.Fatalf("detuneForPeriod(856,57) = %v, want -12", got)
+	}
+	if got := detuneForPeriod(428, 57); math.Abs(got) > 1e-9 {
+		t.Fatalf("detuneForPeriod(428,57) = %v, want 0", got)
+	}
+
+	merge := tracker.Event{Tick: 0, DetunePoints: []tracker.DetunePoint{{Tick: 0, Value: 1, Prog: 1}}}
+	appendDetunePoint(&merge, tracker.DetunePoint{Tick: 0, Value: 2, Prog: 0})
+	if len(merge.DetunePoints) != 1 || merge.DetunePoints[0].Value != 2 || merge.DetunePoints[0].Prog != 0 {
+		t.Fatalf("merged points = %+v, want single replacement point", merge.DetunePoints)
+	}
+}
