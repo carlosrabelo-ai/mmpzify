@@ -1,7 +1,6 @@
 package lmms
 
 import (
-	"math"
 	"sort"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
@@ -30,21 +29,6 @@ func trackNotes(plan *tracker.Plan, track trackSpec) []tracker.Event {
 		return notes[i].Tick < notes[j].Tick
 	})
 	return notes
-}
-
-func staticNoteVolume(plan *tracker.Plan, event tracker.Event) int {
-	sampleVolume := event.SampleVolume
-	if plan != nil && plan.Project != nil && event.Sample >= 1 && event.Sample < len(plan.Project.Samples) {
-		sampleVolume = float64(plan.Project.Samples[event.Sample].Volume)
-	}
-	volume := int(math.Round(100 * (sampleVolume / 64) * (event.Volume / 64)))
-	if volume < 0 {
-		return 0
-	}
-	if volume > 100 {
-		return 100
-	}
-	return volume
 }
 
 func noteDuration(event tracker.Event) int {
@@ -81,7 +65,7 @@ func writeNoteElement(writer *Writer, plan *tracker.Plan, event tracker.Event) e
 	if err := writer.AttrInt("key", clampNoteKey(event.Key)); err != nil {
 		return err
 	}
-	if err := writer.AttrInt("vol", staticNoteVolume(plan, event)); err != nil {
+	if err := writer.AttrInt("vol", noteVolume(event)); err != nil {
 		return err
 	}
 	if err := writer.AttrInt("pan", clampNotePan(event.Pan)); err != nil {
