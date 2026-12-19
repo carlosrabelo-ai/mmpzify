@@ -2,6 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,6 +32,16 @@ func TestInspectS3MFixture(t *testing.T) {
 		"orders: 0\n" +
 		"patterns: 1\n" +
 		"samples: 1\n"
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	pcm := append([]byte(nil), data[0x200:0x200+512]...)
+	for i := range pcm {
+		pcm[i] ^= 0x80
+	}
+	sum := sha256.Sum256(pcm)
+	want += fmt.Sprintf("  S01 name=\"bass\" length=512 volume=64 finetune=0 loop=64+128 sha256=%s\n", hex.EncodeToString(sum[:]))
 	if stdout.String() != want {
 		t.Fatalf("stdout =\n%s\nwant =\n%s", stdout.String(), want)
 	}

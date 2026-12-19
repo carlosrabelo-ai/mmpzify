@@ -170,11 +170,21 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		Metadata:   metadata,
 	}
 
-	if opts.Strict {
-		promoted, promotionErr := promoteWarnings(project, channelDiagnostics)
-		return promoted, channelDiagnostics, promotionErr
+	instrumentDiagnostics, instrumentErr := parseInstruments(
+		data, instrumentPtrOffset, instrumentCount, sampleType, project.Samples, opts.Strict,
+	)
+	diagnostics := append(channelDiagnostics, instrumentDiagnostics...)
+	if instrumentErr != nil {
+		if opts.Strict {
+			_, _ = promoteWarnings(nil, diagnostics)
+		}
+		return nil, diagnostics, instrumentErr
 	}
-	return project, channelDiagnostics, nil
+	if opts.Strict {
+		promoted, promotionErr := promoteWarnings(project, diagnostics)
+		return promoted, diagnostics, promotionErr
+	}
+	return project, diagnostics, nil
 }
 
 func selectChannels(settings []byte) (int, []diag.Diagnostic, error) {

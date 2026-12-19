@@ -150,9 +150,6 @@ func printInspect(w io.Writer, path string, project *tracker.Project) {
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, "patterns: %d\n", len(project.Patterns))
 	fmt.Fprintf(w, "samples: %d\n", len(project.Samples)-1)
-	if project.Format == tracker.FormatS3M {
-		return
-	}
 	for i := 1; i < len(project.Samples); i++ {
 		sample := project.Samples[i]
 		fmt.Fprintf(w, "  S%02d name=%q length=%d volume=%d finetune=%d loop=%d+%d sha256=%s\n",
