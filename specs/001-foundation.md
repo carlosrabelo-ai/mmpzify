@@ -1,6 +1,6 @@
 # 001 — Foundation
 
-- Status: `implementing`
+- Status: `done`
 - Depends on: `000`
 
 ## Goal
@@ -132,8 +132,8 @@ Commands:
   --help               Print this help
 
 Options:
-  --output, -o <path>      Output .mmp path (default: <input stem>.mmp beside input)
-  --sample-dir <dir>       External WAV directory (default: <output stem>.samples)
+  --output, -o <path>      Output .mmp path (default: <input dir>/<stem>/<stem>.mmp)
+  --sample-dir <dir>       External WAV directory (default: output folder; explicit --output uses <output stem>.samples)
   --wav-rate <hz>          Override external WAV sample rate (0 = sample rate)
   --interp 0|1|2           AFP interpolation mode (default: 1)
   --assume-channels N      Override MOD channel count (1..32)
@@ -189,6 +189,6 @@ Named checks:
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
 - [x] 001.1 Create the Go module and CLI skeleton — `go.mod`, `mmpzify/cmd/mmpzify/main.go`, `mmpzify/internal/cli`, `mmpzify/internal/version`, `bin/.gitkeep`, and bootstrap `LICENSE`/`README.md`/`README-PT.md` exist; `go build ./mmpzify/...` succeeds.
-- [ ] 001.2 Implement `--version` — exact version string and exit `0`; `TestVersion` passes.
-- [ ] 001.3 Implement `--help` and empty-argument dispatch — exact usage text and exit `0`; `TestHelp` passes.
-- [ ] 001.4 Implement unknown-argument handling and exit-code mapping — exact stderr line and exit `2`; `TestUnknownArgument` passes.
+- [x] 001.2 Implement `--version` — exact version string and exit `0`; `TestVersion` passes.
+- [x] 001.3 Implement `--help` and empty-argument dispatch — exact usage text and exit `0`; `TestHelp` passes.
+- [x] 001.4 Implement unknown-argument handling and exit-code mapping — exact stderr line and exit `2`; `TestUnknownArgument` passes.

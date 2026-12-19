@@ -1,6 +1,6 @@
 # 008 — Notes and tempo
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `007`
 
 ## Goal
@@ -223,10 +223,10 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 008.1 Implement period-to-key and detuning math — `KeyOffset=57`, fractional detune, zero-period reuse, clamp warning; pitch tests pass.
-- [ ] 008.2 Implement schema 1.2 note XML — attribute order, ordering, static volume, durations; note tests pass.
-- [ ] 008.3 Implement inline detune automation — point selection, omission threshold, clamp, XML shape; detune tests pass.
-- [ ] 008.4 Implement track note routing and durations — pair routing, monophonic cut, missing-track error; track tests pass.
-- [ ] 008.5 Implement tempo automation — static versus automated BPM, ID `2001`, `AUTO Tempo` track; tempo tests pass.
-- [ ] 008.6 Implement clip length and trailing silence — bar-rounded length, silent note at `TotalTicks-1`, empty-track case; clip tests pass.
-- [ ] 008.7 Wire notes and tempo into `convert` — end-to-end melody, tempo automation, and LMMS checkpoint; CLI melody tests pass.
+- [x] 008.1 Implement period-to-key and detuning math — `KeyOffset=57`, fractional detune, zero-period reuse, clamp warning; pitch tests pass.
+- [x] 008.2 Implement schema 1.2 note XML — attribute order, ordering, static volume, durations; note tests pass.
+- [x] 008.3 Implement inline detune automation — point selection, omission threshold, clamp, XML shape; detune tests pass.
+- [x] 008.4 Implement track note routing and durations — pair routing, monophonic cut, missing-track error; track tests pass.
+- [x] 008.5 Implement tempo automation — static versus automated BPM, ID `2001`, `AUTO Tempo` track; tempo tests pass.
+- [x] 008.6 Implement clip length and trailing silence — bar-rounded length, silent note at `TotalTicks-1`, empty-track case; clip tests pass.
+- [x] 008.7 Wire notes and tempo into `convert` — end-to-end melody, tempo automation, and LMMS checkpoint; CLI melody tests pass.

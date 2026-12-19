@@ -1,6 +1,6 @@
 # 009 — Pitch effects
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `008`
 
 ## Goal
@@ -253,10 +253,10 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 009.1 Implement pitch state, effect memory, and point application — shared memory, note-tick conversion, first-point/merge rules; memory and basic tests pass.
-- [ ] 009.2 Implement arpeggio `0xy` — phase cycle, discrete points, zero-zero no-op, no retrigger; arpeggio tests pass.
-- [ ] 009.3 Implement period slides `1xx`, `2xx`, `3xx`, `E1x`, `E2x` — clamping, target handling, tick-zero fine slides; portamento tests pass.
-- [ ] 009.4 Implement vibrato `4xy` — table, depth scaling, tick-zero no-advance, memory; vibrato tests pass.
-- [ ] 009.5 Implement combined `5xy`/`6xy` pitch routing — shared `3xx`/`4xy` memory; combined tests pass.
-- [ ] 009.6 Implement `E5x` finetune and inline detune XML — signed nibble offset, `prog` selection, clamping; finetune and detune tests pass.
-- [ ] 009.7 Implement unsupported-effect warnings and convert integration — `W_EFFECT_UNSUPPORTED`, `W_WAVEFORM_UNSUPPORTED`, CLI pitch tests pass.
+- [x] 009.1 Implement pitch state, effect memory, and point application — shared memory, note-tick conversion, first-point/merge rules; memory and basic tests pass.
+- [x] 009.2 Implement arpeggio `0xy` — phase cycle, discrete points, zero-zero no-op, no retrigger; arpeggio tests pass.
+- [x] 009.3 Implement period slides `1xx`, `2xx`, `3xx`, `E1x`, `E2x` — clamping, target handling, tick-zero fine slides; portamento tests pass.
+- [x] 009.4 Implement vibrato `4xy` — table, depth scaling, tick-zero no-advance, memory; vibrato tests pass.
+- [x] 009.5 Implement combined `5xy`/`6xy` pitch routing — shared `3xx`/`4xy` memory; combined tests pass.
+- [x] 009.6 Implement `E5x` finetune and inline detune XML — signed nibble offset, `prog` selection, clamping; finetune and detune tests pass.
+- [x] 009.7 Implement unsupported-effect warnings and convert integration — `W_EFFECT_UNSUPPORTED`, `W_WAVEFORM_UNSUPPORTED`, CLI pitch tests pass.

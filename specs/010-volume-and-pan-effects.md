@@ -1,6 +1,6 @@
 # 010 — Volume and pan effects
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `009`
 
 ## Goal
@@ -264,10 +264,10 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 010.1 Implement static note volume mapping — sample × channel volume, clamping, zero-volume samples; volume tests pass.
-- [ ] 010.2 Implement `amp`/`pan` models and automation tracks — child XML, IDs `1000–1999`, object refs, track placement, exhaustion error; automation tests pass.
-- [ ] 010.3 Implement volume slides — `Axy`, `EAx`/`EBx`, `Cxx` mid-note point, clamping, ambiguity warning; volume tests pass.
-- [ ] 010.4 Implement tremolo `7xy` and `E7x` waveform warning — table scaling, clamping, memory, persistent position, waveform fallback warning; tremolo tests pass.
-- [ ] 010.5 Implement panning — `8xx`/`E8x` mapping, note pan versus automation, pan model; pan tests pass.
-- [ ] 010.6 Implement note cut `ECx` — tick truncation, amp point, `vol=0` at start, ignore `x >= speed`; cut tests pass.
-- [ ] 010.7 Wire volume/pan/cut into `convert` — CLI volume/pan/cut integration tests pass and LMMS checkpoint verified.
+- [x] 010.1 Implement static note volume mapping — sample × channel volume, clamping, zero-volume samples; volume tests pass.
+- [x] 010.2 Implement `amp`/`pan` models and automation tracks — child XML, IDs `1000–1999`, object refs, track placement, exhaustion error; automation tests pass.
+- [x] 010.3 Implement volume slides — `Axy`, `EAx`/`EBx`, `Cxx` mid-note point, clamping, ambiguity warning; volume tests pass.
+- [x] 010.4 Implement tremolo `7xy` and `E7x` waveform warning — table scaling, clamping, memory, persistent position, waveform fallback warning; tremolo tests pass.
+- [x] 010.5 Implement panning — `8xx`/`E8x` mapping, note pan versus automation, pan model; pan tests pass.
+- [x] 010.6 Implement note cut `ECx` — tick truncation, amp point, `vol=0` at start, ignore `x >= speed`; cut tests pass.
+- [x] 010.7 Wire volume/pan/cut into `convert` — CLI volume/pan/cut integration tests pass and LMMS checkpoint verified.

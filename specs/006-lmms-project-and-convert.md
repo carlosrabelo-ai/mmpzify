@@ -1,11 +1,11 @@
 # 006 — LMMS project and convert
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `002`, `005`
 
 ## Goal
 
-A user can run `mmpzify convert <file.mod>` and get a valid schema 1.2 `.mmp` project beside the input containing one placeholder instrument track and one empty pattern per MOD channel.
+A user can run `mmpzify convert <file.mod>` and get a valid schema 1.2 `.mmp` project inside a folder named after the input stem (`<input dir>/<stem>/<stem>.mmp`) containing one placeholder instrument track and one empty pattern per MOD channel.
 
 ## Invariants
 
@@ -135,14 +135,14 @@ Rules:
 ### CLI `convert`
 
 ```bash
-mmpzify convert <file> [options]
+mmpzify convert <file> [<file>...] [options]
 ```
 
 Flags:
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--output`, `-o <path>` | `<input dir>/<stem>.mmp` | Output path; must end with `.mmp` (case-insensitive) |
+| `--output`, `-o <path>` | `<input dir>/<stem>/<stem>.mmp` | Output path; must end with `.mmp` (case-insensitive) |
 | `--overwrite` | off | Replace an existing output file |
 | `--interp 0\|1\|2` | `1` | AFP interpolation mode |
 | `--assume-channels N` | `0` | Override MOD channel count (1..32) |
@@ -154,16 +154,18 @@ Flags:
 Default output path when `--output` is omitted:
 
 ```text
-output = filepath.Join(filepath.Dir(input), stem + ".mmp")
 stem   = strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
+output = filepath.Join(filepath.Dir(input), stem, stem + ".mmp")
 ```
+
+The default output creates the `<stem>/` folder beside the input and writes the `.mmp` inside it; sample WAVs for the default output also go directly in that folder (`007`).
 
 Argument and path rules:
 
 | Situation | Result |
 | --- | --- |
 | Missing input | `mmpzify: convert requires an input`, exit `2` |
-| More than one input | `mmpzify: convert accepts one file`, exit `2` |
+| `--output` with more than one input | `mmpzify: --output requires a single input`, exit `2` (`014`) |
 | Input is a directory | `mmpzify: directory inputs are not supported`, exit `2` |
 | Unknown flag | `mmpzify: unknown argument: <arg>`, exit `2` |
 | Missing or invalid flag value | `mmpzify: missing value for <flag>` or `mmpzify: invalid value for <flag>: <value>`, exit `2` |
@@ -215,7 +217,7 @@ Unit tests:
 
 Integration tests:
 
-- `mmpzify/internal/cli/convert_test.go::TestConvertDefaultOutputBesideInput`
+- `mmpzify/internal/cli/convert_test.go::TestConvertDefaultOutputFolder`
 - `mmpzify/internal/cli/convert_test.go::TestConvertOutputFlag`
 - `mmpzify/internal/cli/convert_test.go::TestConvertRejectsNonMMP`
 - `mmpzify/internal/cli/convert_test.go::TestConvertRejectsMMPZ`
@@ -258,17 +260,17 @@ make build
 - External WAV sample writing, instrument payloads, and pair-track layout (`007`).
 - Notes, durations, and tempo automation (`008`).
 - Pitch effects (`009`), volume/pan effects (`010`), offsets/retrigger/delay (`011`).
-- Schema 1.3, `.mmpz`, embedded samples, and batch conversion (out of v1 scope).
+- Schema 1.3, `.mmpz`, embedded samples, and directory/output-directory batch conversion (out of v1 scope); positional multi-file conversion is added by `014`.
 - Documentation (`012`).
 
 ## Tasks
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 006.1 Implement the XML writer — escaping, invalid-character removal, deterministic attributes, float formatting, size limit; XML tests pass.
-- [ ] 006.2 Implement `WriteAtomic` — temp sibling write, rename, cleanup, no partial file; atomic test passes.
-- [ ] 006.3 Implement the schema 1.2 skeleton — root, head, trackcontainer, channel placeholder tracks, empty patterns; schema tests pass.
-- [ ] 006.4 Implement the `convert` pipeline and default output — parse/sequence/export wiring and default `<stem>.mmp` beside the input; `TestConvertDefaultOutputBesideInput` passes.
-- [ ] 006.5 Implement output path validation and overwrite rules — `.mmp` extension check, `E_OUTPUT_IS_INPUT`, `E_OUTPUT_EXISTS`, `--overwrite`; path/overwrite tests pass.
-- [ ] 006.6 Implement remaining convert flags and usage validation — `--interp`, `--assume-channels`, `--dxx-wrap`, `--max-rows`, usage errors, exit-code mapping; flag/usage tests pass.
-- [ ] 006.7 Implement JSON result and strict mode — `--json` object with warnings array, `--strict` promotion before writes; JSON/strict tests pass.
+- [x] 006.1 Implement the XML writer — escaping, invalid-character removal, deterministic attributes, float formatting, size limit; XML tests pass.
+- [x] 006.2 Implement `WriteAtomic` — temp sibling write, rename, cleanup, no partial file; atomic test passes.
+- [x] 006.3 Implement the schema 1.2 skeleton — root, head, trackcontainer, channel placeholder tracks, empty patterns; schema tests pass.
+- [x] 006.4 Implement the `convert` pipeline and default output — parse/sequence/export wiring and default `<input dir>/<stem>/<stem>.mmp` folder; `TestConvertDefaultOutputFolder` passes.
+- [x] 006.5 Implement output path validation and overwrite rules — `.mmp` extension check, `E_OUTPUT_IS_INPUT`, `E_OUTPUT_EXISTS`, `--overwrite`; path/overwrite tests pass.
+- [x] 006.6 Implement remaining convert flags and usage validation — `--interp`, `--assume-channels`, `--dxx-wrap`, `--max-rows`, usage errors, exit-code mapping; flag/usage tests pass.
+- [x] 006.7 Implement JSON result and strict mode — `--json` object with warnings array, `--strict` promotion before writes; JSON/strict tests pass.

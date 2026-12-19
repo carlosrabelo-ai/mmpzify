@@ -1,6 +1,6 @@
 # 007 — Samples and instrument tracks
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `006`
 
 ## Goal
@@ -58,8 +58,10 @@ data <u32 data_size> <int16 interleaved samples>
 
 ### External sample files
 
-- Default sample directory: `strings.TrimSuffix(outputPath, filepath.Ext(outputPath)) + ".samples"`.
-- `--sample-dir <dir>` overrides the directory.
+- Default sample directory:
+  - when `--output` is omitted, the default output folder `<input dir>/<stem>/` (WAVs sit directly beside `<stem>.mmp`);
+  - when `--output` is given, `strings.TrimSuffix(outputPath, filepath.Ext(outputPath)) + ".samples"`.
+- `--sample-dir <dir>` overrides the directory in both cases.
 - `SourceName` is the input file basename without extension; if `ExportOptions.SourceName` is empty, use the output basename without extension.
 - WAV file name:
 
@@ -67,7 +69,7 @@ data <u32 data_size> <int16 interleaved samples>
 <SourceName>_S%02d[ _@<offsetBytes> ].wav
 ```
 
-  Example: `testdata/mod/one_sample.mod` converted to `build/one.mmp` writes `build/one.samples/one_sample_S01.wav`.
+  Example: default `testdata/mod/one_sample.mod` conversion writes `testdata/mod/one_sample/one_sample.mmp` and `testdata/mod/one_sample/one_sample_S01.wav`; explicit `--output build/one.mmp` writes `build/one.mmp` and `build/one.samples/one_sample_S01.wav`.
 - The XML `src` attribute is the absolute path (`filepath.Abs` of the WAV path), with no `local:` prefix in schema 1.2.
 - The sample directory is created with `os.MkdirAll(dir, 0755)` before writing WAV files.
 - Each distinct `(sample, offset)` variant can be written once per export even if used by multiple channels.
@@ -135,7 +137,7 @@ Additional `convert` flags:
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--sample-dir <dir>` | `<output stem>.samples` | External WAV directory |
+| `--sample-dir <dir>` | default output folder, or `<output stem>.samples` with `--output` | External WAV directory |
 | `--wav-rate <hz>` | `0` | Override WAV sample rate; `0` uses the sample rate; negative values exit `2` |
 
 Human success output adds one line:
@@ -226,10 +228,10 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 007.1 Implement the WAV writer — RIFF/fmt/data headers, 8→16-bit conversion, mono/stereo, rate override; WAV tests pass.
-- [ ] 007.2 Implement loop trimming and `lframe` mapping — trim to loop end, edge cases, 6-decimal formatting; loop tests pass.
-- [ ] 007.3 Implement the instrument pool and AFP external XML — dedup by `(sample, offset)`, absolute `src`, basenote 57, interp; track tests pass.
-- [ ] 007.4 Implement instrument track allocation — per `(channel, sample, offset)` tracks, naming/sanitization, sorted order, empty-sample skips; layout tests pass.
-- [ ] 007.5 Wire WAV writing and `--sample-dir` into `convert` — external sample files written next to the output and CLI summary line added; sample-name integration tests pass.
-- [ ] 007.6 Wire `--wav-rate` and overwrite checks — rate override, existing-WAV overwrite rule, pipeline overwrite check; rate/overwrite CLI tests pass.
-- [ ] 007.7 Integrate empty-sample conversion end-to-end — `W_EMPTY_SAMPLE`/`W_NOTE_EMPTY_SAMPLE` diagnostics and exit `0` with the empty-sample fixture; `TestConvertEmptySampleNote` passes.
+- [x] 007.1 Implement the WAV writer — RIFF/fmt/data headers, 8→16-bit conversion, mono/stereo, rate override; WAV tests pass.
+- [x] 007.2 Implement loop trimming and `lframe` mapping — trim to loop end, edge cases, 6-decimal formatting; loop tests pass.
+- [x] 007.3 Implement the instrument pool and AFP external XML — dedup by `(sample, offset)`, absolute `src`, basenote 57, interp; track tests pass.
+- [x] 007.4 Implement instrument track allocation — per `(channel, sample, offset)` tracks, naming/sanitization, sorted order, empty-sample skips; layout tests pass.
+- [x] 007.5 Wire WAV writing and `--sample-dir` into `convert` — external sample files written next to the output and CLI summary line added; sample-name integration tests pass.
+- [x] 007.6 Wire `--wav-rate` and overwrite checks — rate override, existing-WAV overwrite rule, pipeline overwrite check; rate/overwrite CLI tests pass.
+- [x] 007.7 Integrate empty-sample conversion end-to-end — `W_EMPTY_SAMPLE`/`W_NOTE_EMPTY_SAMPLE` diagnostics and exit `0` with the empty-sample fixture; `TestConvertEmptySampleNote` passes.

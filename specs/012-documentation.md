@@ -1,6 +1,6 @@
 # 012 — Documentation
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `002`, `011`
 
 ## Goal
@@ -40,10 +40,10 @@ Required sections in order:
 3. `## Requirements` — Go 1.23+, GNU Make, and LMMS 1.2.2+ only for optional playback checks.
 4. `## Build and Test` — command block containing `make build`, `make test`, and `make quality`; mention `bin/mmpzify`, `make install`, and `make uninstall`.
 5. `## Supported Inputs and Limitations` — table with the supported MOD magic list from `003` and explicit limitations:
-   - 15-sample SoundTracker and `FLT8` are rejected;
+   - `FLT8` is rejected; 15-sample SoundTracker support is documented by [`013`](013-15-sample-soundtracker.md);
    - MED, DigiBooster, Sonic Arranger, synth/chip formats, XM, S3M, IT are unsupported;
    - output is `.mmp` schema 1.2 only (no `.mmpz`, no schema 1.3, no embedded samples);
-   - one input file per `convert` (no batch/directory mode);
+   - positional multi-file `convert` and its per-file output example are added by [`014`](014-multi-file-convert.md); directory batch mode is not supported;
    - unsupported effects and out-of-range values are reported as diagnostics.
 6. `## CLI Usage` — examples matching `001`/`003`/`005`/`006`/`007`/`011`:
    ```bash
@@ -54,8 +54,8 @@ Required sections in order:
    ./bin/mmpzify convert testdata/mod/one_sample.mod --output build/song.mmp
    ```
    Include:
-   - default output rule `<input stem>.mmp` beside the input;
-   - default sample directory `<output stem>.samples`;
+   - default output rule `<input dir>/<stem>/<stem>.mmp` inside a folder named after the input stem;
+   - default sample directory: the default output folder (`<input dir>/<stem>/`) when `--output` is omitted, otherwise `<output stem>.samples`;
    - a flag table with every flag from `000` (`--output`/`-o`, `--sample-dir`, `--wav-rate`, `--interp`, `--assume-channels`, `--dxx-wrap`, `--max-rows`, `--strict`, `--json`, `--overwrite`);
    - an exit-code table (`0`, `2`, `3`, `4`, `5`, `7`) with the meanings from `000`.
 7. `## LMMS Compatibility` — schema 1.2 works in LMMS 1.2.2+; external WAV paths are absolute; manual open/play check.
@@ -85,7 +85,7 @@ File checks:
 - `README.md` is English-only; `README-PT.md` is Portuguese-only outside code blocks and technical identifiers.
 - Both files mention `schema 1.2`, `.mmp`, MOD-only input, and the exit codes `0`, `2`, `3`, `4`, `5`, `7`.
 - Both files list every flag from `000`: `--output`/`-o`, `--sample-dir`, `--wav-rate`, `--interp`, `--assume-channels`, `--dxx-wrap`, `--max-rows`, `--strict`, `--json`, `--overwrite`.
-- No file describes `.mmpz`, schema 1.3, embedded samples, or batch conversion as supported.
+- No file describes `.mmpz`, schema 1.3, embedded samples, or directory batch conversion as supported; positional multi-file convert is documented by [`014`](014-multi-file-convert.md).
 
 ## Out of scope
 
@@ -97,6 +97,6 @@ File checks:
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 012.1 Write `README.md` — all required sections, flags, exit codes, limitations, and commands from the v1 specs.
-- [ ] 012.2 Write `README-PT.md` — full Brazilian Portuguese mirror with identical commands, flags, and tables.
-- [ ] 012.3 Verify documented commands against the built binary — run `make build`, `--help`, `inspect`, `plan`, and `convert` examples; correct any drift in both READMEs.
+- [x] 012.1 Write `README.md` — all required sections, flags, exit codes, limitations, and commands from the v1 specs.
+- [x] 012.2 Write `README-PT.md` — full Brazilian Portuguese mirror with identical commands, flags, and tables.
+- [x] 012.3 Verify documented commands against the built binary — run `make build`, `--help`, `inspect`, `plan`, and `convert` examples; correct any drift in both READMEs.

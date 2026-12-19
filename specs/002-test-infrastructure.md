@@ -1,6 +1,6 @@
 # 002 — Test infrastructure
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `001`
 
 ## Goal
@@ -174,9 +174,9 @@ Human checkpoints: `make quality` exits 0 and prints one summary line per stage;
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 002.1 Add the Makefile and `.make/` scripts — `make help`, `make build`, `make fmt-check`, `make lint`, and `make clean` work from a clean checkout.
-- [ ] 002.2 Add CLI dispatch tests — `TestVersion`, `TestHelp`, and `TestUnknownArgument` pass with exact strings and exit codes.
-- [ ] 002.3 Add the version package test — `TestFull` passes for `mmpzify 0.1.0`.
-- [ ] 002.4 Add the `.gitignore` — `bin/*`, `!bin/.gitkeep`, `build/`, `*.out`, `*.test`, and `coverage.html`; `git check-ignore` and `git status` checks pass.
-- [ ] 002.5 Wire the quality gate and CI contract — `make quality` runs fmt-check, vet, and tests; it exits non-zero on any failure.
-- [ ] 002.6 Add install/uninstall targets — `make install` copies `bin/mmpzify` to `~/.local/bin`, and `make uninstall` removes it.
+- [x] 002.1 Add the Makefile and `.make/` scripts — `make help`, `make build`, `make fmt-check`, `make lint`, and `make clean` work from a clean checkout.
+- [x] 002.2 Add CLI dispatch tests — `TestVersion`, `TestHelp`, and `TestUnknownArgument` pass with exact strings and exit codes.
+- [x] 002.3 Add the version package test — `TestFull` passes for `mmpzify 0.1.0`.
+- [x] 002.4 Add the `.gitignore` — `bin/*`, `!bin/.gitkeep`, `build/`, `*.out`, `*.test`, and `coverage.html`; `git check-ignore` and `git status` checks pass.
+- [x] 002.5 Wire the quality gate and CI contract — `make quality` runs fmt-check, vet, and tests; it exits non-zero on any failure.
+- [x] 002.6 Add install/uninstall targets — `make install` copies `bin/mmpzify` to `~/.local/bin`, and `make uninstall` removes it.

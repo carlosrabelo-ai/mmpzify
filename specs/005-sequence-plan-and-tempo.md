@@ -1,6 +1,6 @@
 # 005 — Sequence plan and tempo
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `004`
 
 ## Goal
@@ -336,10 +336,10 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 005.1 Implement the `tracker.Plan` and channel state model — plan/channel/event/tempo types and invariants; basic event tests compile and pass.
-- [ ] 005.2 Implement order simulation with `Bxx` and `Dxx` — repeats, BCD rows, same-row interaction, out-of-bounds, `DXXWrap`, and `W_SONG_LOOP` termination; order tests pass.
-- [ ] 005.3 Implement `E60`/`E6x` loops — per-channel loop start/counter, jump precedence, loop reset per order; loop tests pass.
-- [ ] 005.4 Implement `EEx` row delay — extended row ticks, first-cell selection, no retrigger; row tests pass.
-- [ ] 005.5 Implement `Fxx` tempo map and tick math — speed/BPM changes, clamping, 12-tick rows, sorted tempo points, MOD-to-LMMS tick mapping; tempo tests pass.
-- [ ] 005.6 Implement base note/volume/pan events and durations — monophonic cuts, minimum duration, used pairs, total-tick rounding, row limit; event tests pass.
-- [ ] 005.7 Implement the `plan` command and JSON summary — exact output shape, flags, and exit codes; CLI plan tests pass.
+- [x] 005.1 Implement the `tracker.Plan` and channel state model — plan/channel/event/tempo types and invariants; basic event tests compile and pass.
+- [x] 005.2 Implement order simulation with `Bxx` and `Dxx` — repeats, BCD rows, same-row interaction, out-of-bounds, `DXXWrap`, and `W_SONG_LOOP` termination; order tests pass.
+- [x] 005.3 Implement `E60`/`E6x` loops — per-channel loop start/counter, jump precedence, loop reset per order; loop tests pass.
+- [x] 005.4 Implement `EEx` row delay — extended row ticks, first-cell selection, no retrigger; row tests pass.
+- [x] 005.5 Implement `Fxx` tempo map and tick math — speed/BPM changes, clamping, 12-tick rows, sorted tempo points, MOD-to-LMMS tick mapping; tempo tests pass.
+- [x] 005.6 Implement base note/volume/pan events and durations — monophonic cuts, minimum duration, used pairs, total-tick rounding, row limit; event tests pass.
+- [x] 005.7 Implement the `plan` command and JSON summary — exact output shape, flags, and exit codes; CLI plan tests pass.

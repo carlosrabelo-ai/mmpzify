@@ -1,6 +1,6 @@
 # 004 — MOD patterns and PCM
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `003`
 
 ## Goal
@@ -207,13 +207,13 @@ make build
 - Order simulation, note events, and tempo (`005`).
 - Pitch/volume effect semantics (`009`, `010`, `011`).
 - LMMS XML (`006`).
-- 15-sample and split layout variants (out of v1 scope).
+- 15-sample layout patterns and PCM (added by [`013`](013-15-sample-soundtracker.md)) and split layout variants (out of v1 scope).
 
 ## Tasks
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 004.1 Implement pattern count and cell decoding — exact formulas, empty cells, bad sample index; pattern tests pass.
-- [ ] 004.2 Implement sample PCM extraction and loop validation — offsets, zero-padding, loop clamp, SHA-256; sample tests pass.
-- [ ] 004.3 Implement truncation and extra-byte diagnostics plus IR invariants — `W_SAMPLE_TRUNCATED`, `E_TRUNCATED_SAMPLES`, `W_UNUSED_BYTES`, cell/sample size checks; IR and truncation tests pass.
-- [ ] 004.4 Extend `inspect` with pattern count and sample hashes — human and JSON output updated; CLI inspect tests pass.
+- [x] 004.1 Implement pattern count and cell decoding — exact formulas, empty cells, bad sample index; pattern tests pass.
+- [x] 004.2 Implement sample PCM extraction and loop validation — offsets, zero-padding, loop clamp, SHA-256; sample tests pass.
+- [x] 004.3 Implement truncation and extra-byte diagnostics plus IR invariants — `W_SAMPLE_TRUNCATED`, `E_TRUNCATED_SAMPLES`, `W_UNUSED_BYTES`, cell/sample size checks; IR and truncation tests pass.
+- [x] 004.4 Extend `inspect` with pattern count and sample hashes — human and JSON output updated; CLI inspect tests pass.

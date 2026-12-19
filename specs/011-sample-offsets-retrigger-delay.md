@@ -1,6 +1,6 @@
 # 011 — Sample offsets, retrigger, and delay
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `010`
 
 ## Goal
@@ -193,9 +193,9 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 011.1 Implement `9xx` sample offset variants — trimming, length/name update, loop adjustment, out-of-bounds drop; offset tests pass.
-- [ ] 011.2 Implement variant limit and dedup — 64-variant cap, dedup by `(sample, offset)`, limit warning; limit tests pass.
-- [ ] 011.3 Implement variant track/WAV layout and CLI summary — offset track names, `_@<offset>` WAV suffix, `sample variants` line; layout and CLI summary tests pass.
-- [ ] 011.4 Implement `E9x` retrigger — per-tick copies, row reset, out-of-row warning; retrigger tests pass.
-- [ ] 011.5 Implement `EDx` note delay — shifted ticks, dropped delay, zero-delay immediate; delay tests pass.
-- [ ] 011.6 Wire offsets/retrigger/delay into `convert` — CLI offset/retrigger/delay integration tests pass and LMMS checkpoint verified.
+- [x] 011.1 Implement `9xx` sample offset variants — trimming, length/name update, loop adjustment, out-of-bounds drop; offset tests pass.
+- [x] 011.2 Implement variant limit and dedup — 64-variant cap, dedup by `(sample, offset)`, limit warning; limit tests pass.
+- [x] 011.3 Implement variant track/WAV layout and CLI summary — offset track names, `_@<offset>` WAV suffix, `sample variants` line; layout and CLI summary tests pass.
+- [x] 011.4 Implement `E9x` retrigger — per-tick copies, row reset, out-of-row warning; retrigger tests pass.
+- [x] 011.5 Implement `EDx` note delay — shifted ticks, dropped delay, zero-delay immediate; delay tests pass.
+- [x] 011.6 Wire offsets/retrigger/delay into `convert` — CLI offset/retrigger/delay integration tests pass and LMMS checkpoint verified.

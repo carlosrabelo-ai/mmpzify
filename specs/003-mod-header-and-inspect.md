@@ -1,6 +1,6 @@
 # 003 — MOD header and inspection
 
-- Status: `specified`
+- Status: `done`
 - Depends on: `001`, `002`
 
 ## Goal
@@ -17,7 +17,7 @@ From [000-constitution.md](000-constitution.md):
 - Diagnostics have stable codes and byte offsets.
 - `--strict` promotes warnings to errors.
 - Common types come from `internal/tracker` and `internal/diag`.
-- Only the 31-sample ProTracker layout is in scope in v1.
+- This spec defines the 31-sample ProTracker layout; the 15-sample SoundTracker layout is defined by [`013`](013-15-sample-soundtracker.md).
 
 Local invariants:
 
@@ -74,7 +74,7 @@ func (r *reader) seek(offset int)
 
 - Empty input fails with `E_EMPTY`.
 - Files larger than 64 MiB (or `opts.MaxFileSize` when positive) fail with `E_INPUT_TOO_LARGE`.
-- Inputs shorter than 1084 bytes fail with `E_TOO_SHORT` (15-sample headers are not supported in v1).
+- Inputs shorter than 1084 bytes fail with `E_TOO_SHORT` (15-sample layout support is defined by `013`; a valid 15-sample file is also larger than 1084 bytes).
 - `--assume-channels` accepts only `1..32`; any other positive or negative value fails with `E_BAD_CHANNELS`.
 
 ### Header layout
@@ -205,7 +205,7 @@ Finetune    = signed nibble
 | `E_BAD_CHANNELS` | ERROR | channel count outside 1..32 |
 | `E_BAD_MAGIC` | ERROR | unknown magic and no override |
 | `E_BAD_SONG_LENGTH` | ERROR | `SongLength == 0` or `> 128` |
-| `E_UNSUPPORTED_LAYOUT` | ERROR | `FLT8` or 15-sample/exotic layout |
+| `E_UNSUPPORTED_LAYOUT` | ERROR | `FLT8` or non-printable/unsupported layout |
 | `W_VOLUME_CLAMPED` | WARNING | sample volume > 64 |
 | `W_LOOP_CLAMPED` | WARNING | loop range exceeds sample length |
 
@@ -326,15 +326,15 @@ make build
 - Pattern cell decoding and sample PCM extraction, including SHA-256 and pattern count (`004`).
 - Order simulation and tempo (`005`).
 - LMMS XML and convert (`006`).
-- 15-sample SoundTracker and `FLT8` split layouts (out of v1 scope).
+- 15-sample SoundTracker support (added by [`013`](013-15-sample-soundtracker.md)) and `FLT8` split layouts (out of v1 scope).
 
 ## Tasks
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 003.1 Implement the MOD byte reader — big-endian reads, bounds checks, seek; `TestU16BE` and `TestBounds` pass.
-- [ ] 003.2 Implement magic and channel detection — table entries, `xCHN`/`xxCH`/`xxCN`, `--assume-channels` limits, `FLT8` rejection; magic tests pass.
-- [ ] 003.3 Parse header and sample headers into `tracker.Project` — offsets, limits, `SongLength`, `Restart`, `Orders`, sample fields; header tests pass.
-- [ ] 003.4 Implement the text codec — NUL trim, CP437 mapping, control replacement; textcodec tests pass.
-- [ ] 003.5 Implement header diagnostics and strict promotion — stable codes, severities, byte offsets; diagnostic tests pass.
-- [ ] 003.6 Implement the `inspect` command and fixture — exact summary/JSON, flags (`--json`, `--strict`, `--assume-channels`), usage errors, and exit codes; CLI inspect tests pass.
+- [x] 003.1 Implement the MOD byte reader — big-endian reads, bounds checks, seek; `TestU16BE` and `TestBounds` pass.
+- [x] 003.2 Implement magic and channel detection — table entries, `xCHN`/`xxCH`/`xxCN`, `--assume-channels` limits, `FLT8` rejection; magic tests pass.
+- [x] 003.3 Parse header and sample headers into `tracker.Project` — offsets, limits, `SongLength`, `Restart`, `Orders`, sample fields; header tests pass.
+- [x] 003.4 Implement the text codec — NUL trim, CP437 mapping, control replacement; textcodec tests pass.
+- [x] 003.5 Implement header diagnostics and strict promotion — stable codes, severities, byte offsets; diagnostic tests pass.
+- [x] 003.6 Implement the `inspect` command and fixture — exact summary/JSON, flags (`--json`, `--strict`, `--assume-channels`), usage errors, and exit codes; CLI inspect tests pass.

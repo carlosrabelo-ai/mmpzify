@@ -5,7 +5,7 @@
 
 ## Goal
 
-Lock the Go architecture, CLI-only surface, MOD-to-`.mmp` v1 scope, data models, domain invariants, and project layout so implementations do not drift across specifications.
+Lock the Go architecture, CLI-only surface, MOD/S3M-to-`.mmp` scope, data models, domain invariants, and project layout so implementations do not drift across specifications.
 
 ## Language
 
@@ -25,14 +25,15 @@ This is a single Go module using the structured `cmd/internal` layout inside the
 | `mmpzify/cmd/mmpzify/main.go` | CLI entry point, at most 50 lines |
 | `mmpzify/internal/cli/` | Subcommand parsing and dispatch |
 | `mmpzify/internal/tracker/` | Common project, pattern, sample, plan, and event model |
-| `mmpzify/internal/mod/` | ProTracker/SoundTracker 31-sample MOD parser |
+| `mmpzify/internal/mod/` | ProTracker 31-sample and SoundTracker 15-sample MOD parser |
+| `mmpzify/internal/s3m/` | ScreamTracker III (S3M) parser (`015`) |
 | `mmpzify/internal/sequencer/` | Order simulation, tempo, channel state, effects |
 | `mmpzify/internal/lmms/` | LMMS schema 1.2 XML writer, sample/track layout, `.mmp` export |
 | `mmpzify/internal/wav/` | 16-bit PCM WAV writer |
 | `mmpzify/internal/diag/` | Diagnostics and stable codes |
 | `mmpzify/internal/textcodec/` | MOD title/sample-name text decoding |
 | `mmpzify/internal/version/` | Version constants |
-| `testdata/` | Input fixtures and golden output (`testdata/mod/`, `testdata/golden/`) |
+| `testdata/` | Input fixtures and golden output (`testdata/mod/`, `testdata/s3m/`, `testdata/golden/`) |
 | `specs/` | Architectural specifications governing the project |
 | `README.md` | English project documentation |
 | `README-PT.md` | Brazilian Portuguese project documentation |
@@ -48,19 +49,23 @@ This is a single Go module using the structured `cmd/internal` layout inside the
 - **Determinism**: No timestamps, random values, network access, or map-iteration-dependent output in generated XML. Attribute order, track order, automation order, and IDs are explicit.
 - **Atomic output**: The `.mmp` file is written to a temporary sibling and renamed into place; a failed write leaves no partial output.
 
-## Supported inputs and v1 scope
+## Supported inputs and scope
 
-Only 31-sample ProTracker/SoundTracker MOD files are in scope for the first version.
+Both 31-sample ProTracker MOD files, 4-channel 15-sample SoundTracker MOD files, and ScreamTracker III (S3M) modules are in scope.
 
-| Family | Extensions / magic | Status |
+| Family | Extensions / signature | Status |
 | --- | --- | --- |
-| 31-sample MOD | `.mod`, magic table in `003` | In scope |
-| 15-sample SoundTracker, `FLT8` split layout | `.mod`, no standard magic | Out of scope (`E_UNSUPPORTED_LAYOUT`) |
+| 31-sample MOD | any path, magic table in `003` | In scope |
+| 15-sample SoundTracker MOD | any path, no magic, 4 channels (`013`) | In scope |
+| ScreamTracker III (S3M) | any path, `0x1A 0x10` header and `SCRM` signature at `0x2C` (`015`, extended `019`–`020`) | In scope, PCM/effects subset defined by `015`, `019`, `020` |
+| `FLT8` split layout | magic `FLT8` | Out of scope (`E_UNSUPPORTED_LAYOUT`) |
 | MED/OctaMED, DigiBooster, Sonic Arranger | `.med`, `.mmd*`, `.dbm`, `.sa` | Out of scope |
 | Synth/chip trackers (AHX, HVL, TFMX, etc.) | various | Out of scope |
-| XM, S3M, IT | various | Out of scope |
+| XM, IT | various | Out of scope |
 
-The product output is `.mmp` only (UTF-8 LMMS XML schema 1.2). `.mmpz`, schema 1.3, embedded samples, and batch/directory conversion are out of scope.
+Input format is detected from file content, not the filename extension; a misnamed S3M file such as `djdancer.mod` is parsed as S3M. S3M OPL/Adlib instruments and DP30ADPCM remain outside the supported subset; 16-bit/stereo PCM and initial channel panning are defined by `019`, and additional effects by `020`.
+
+The product output is `.mmp` only (UTF-8 LMMS XML schema 1.2). `.mmpz`, schema 1.3, embedded samples, and directory-scanning/output-directory batch modes are out of scope; positional multi-file conversion (`convert <file>...`) is supported by `014`.
 
 ## MOD constants
 
@@ -80,6 +85,13 @@ The product output is `.mmp` only (UTF-8 LMMS XML schema 1.2). `.mmpz`, schema 1
 | `CellSize` | 4 | Bytes per MOD cell |
 | `MaxChannels` | 32 | Highest accepted channel count |
 | `MaxPatterns` | 128 | Highest accepted pattern count |
+| `SampleCount15` | 15 | Sample headers in the 15-sample SoundTracker format (`013`) |
+| `Channels15` | 4 | Fixed channel count in the 15-sample SoundTracker format (`013`) |
+| `HeaderSize15` | 600 (`0x258`) | Bytes before pattern data in the 15-sample format (`013`) |
+| `SongLengthOffset15` | 470 (`0x1D6`) | Song length byte in the 15-sample format (`013`) |
+| `RestartOffset15` | 471 (`0x1D7`) | Restart byte in the 15-sample format (`013`) |
+| `OrderTableOffset15` | 472 (`0x1D8`) | Order-table offset in the 15-sample format (`013`) |
+| `PatternDataOffset15` | 600 (`0x258`) | First pattern cell in the 15-sample format (`013`) |
 
 ## Amiga timing and pitch
 
@@ -157,6 +169,7 @@ package tracker
 type Format string
 
 const FormatMOD Format = "mod"
+const FormatS3M Format = "s3m"
 
 const (
     ReferenceRate   = 8287.14
@@ -176,6 +189,7 @@ type Project struct {
     Orders       []int
     Patterns     []Pattern
     Samples      []Sample // length 32; index 0 is unused, 1..31 are samples
+    ChannelPan   []int    // optional initial LMMS pan -100..100 per channel; nil = center
     Metadata     map[string]string
 }
 
@@ -189,6 +203,8 @@ type Cell struct {
     Instrument int
     Effect     int
     Param      int
+    Volume     int  // S3M cell volume 0..64 when VolumeSet is true
+    VolumeSet  bool // MOD cells leave this false
 }
 
 type Sample struct {
@@ -219,9 +235,11 @@ type Plan struct {
 }
 
 type Pair struct {
-    Channel int
-    Sample  int
-    Offset  int
+    Channel  int
+    Sample   int
+    Offset   int
+    Filtered bool
+    Mutation int // per-sample EFx snapshot generation; 0 = original
 }
 
 type ChannelPlan struct {
@@ -243,6 +261,8 @@ type Event struct {
     Channel       int
     Sample        int
     Offset        int
+    Filtered      bool
+    Mutation      int
     Period        int
     Key           int
     Detune        float64
@@ -285,10 +305,12 @@ type TrackAutomation struct {
 }
 
 type SampleVariant struct {
-    Channel int
-    Sample  int
-    Offset  int
-    Data    Sample
+    Channel  int
+    Sample   int
+    Offset   int
+    Filtered bool
+    Mutation int
+    Data     Sample
 }
 ```
 
@@ -341,6 +363,19 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 ```
 
 ```go
+package s3m
+
+type Options struct {
+    Strict      bool
+    MaxFileSize int64
+}
+
+func Detect(data []byte) bool
+func ParseFile(path string, opts Options) (*tracker.Project, []diag.Diagnostic, error)
+func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []diag.Diagnostic, error)
+```
+
+```go
 package sequencer
 
 type Options struct {
@@ -369,9 +404,10 @@ func Export(plan *tracker.Plan, opts ExportOptions) error
 ```
 
 - `internal/mod` parses MOD bytes into `*tracker.Project`.
+- `internal/s3m` parses S3M bytes into `*tracker.Project`.
 - `internal/sequencer` consumes `*tracker.Project` and returns `*tracker.Plan`.
-- `internal/lmms` consumes `*tracker.Plan` and writes `.mmp` and external WAV files; it never parses MOD files.
-- `internal/cli` orchestrates parsing, sequencing, and export.
+- `internal/lmms` consumes `*tracker.Plan` and writes `.mmp` and external WAV files; it never parses tracker modules.
+- `internal/cli` orchestrates format detection, parsing, sequencing, and export.
 
 ## Diagnostics and options contract
 
@@ -387,18 +423,18 @@ func Export(plan *tracker.Plan, opts ExportOptions) error
 | --- | --- | --- |
 | `--version` | `001` | Print `mmpzify 0.1.0` and exit 0 |
 | `--help` | `001` | Print usage and exit 0 |
-| `inspect <file>` | `003`, extended `004` | Print MOD header, sample summary, pattern count, and sample hashes |
-| `plan <file>` | `005` | Print flattened order, tempo points, and channel events |
-| `convert <file>` | `006`, completed `011` | Convert one MOD file to `.mmp` plus external WAV samples |
+| `inspect <file>` | `003`, extended `004`, `015` | Print module header, sample summary, pattern count, and sample hashes |
+| `plan <file>` | `005`, extended `015` | Print flattened order, tempo points, and channel events |
+| `convert <file> [<file>...]` | `006`, completed `011`, extended `014`, `015` | Convert one or more MOD or S3M files to `.mmp` plus external WAV samples |
 | `--json` | `003` | Machine-readable stdout for `inspect`, `plan`, `convert` |
 | `--strict` | `003` | Promote warnings to errors |
-| `--assume-channels N` | `003` | Override MOD channel count (`1..32`) |
-| `--output`, `-o` | `006` | Exact `.mmp` output path; single input only; default `<stem>.mmp` beside input |
+| `--assume-channels N` | `003` | Override MOD channel count (`1..32`); ignored for S3M |
+| `--output`, `-o` | `006` | Exact `.mmp` output path; valid only with one input; default `<input dir>/<stem>/<stem>.mmp` |
 | `--overwrite` | `006` | Replace an existing output or target WAV |
 | `--interp 0\|1\|2` | `006` | AFP interpolation mode (default `1`) |
 | `--dxx-wrap` | `005` | Wrap `Dxx` on the last order to order 0 |
 | `--max-rows N` | `005` | Sequencer row safety limit override (default `1,000,000`) |
-| `--sample-dir <dir>` | `007` | External WAV directory |
+| `--sample-dir <dir>` | `007` | External WAV directory; default is the default output folder when `--output` is omitted, otherwise `<output stem>.samples` |
 | `--wav-rate <hz>` | `007` | Override external WAV sample rate (`0` = sample rate) |
 
 ## Exit codes
@@ -426,7 +462,7 @@ Behavior is whatever the spec text says. A spec does not point to an external re
 
 ## Work order
 
-Specs follow numerical order: `000` through `012`.
+Specs follow numerical order: `000` through `020`.
 
 - Specs begin as `draft` or `specified`.
 - Exactly one spec is `implementing` at a time.
@@ -435,10 +471,11 @@ Specs follow numerical order: `000` through `012`.
 
 ## Out of scope
 
-- 15-sample SoundTracker, `FLT8`, MED/OctaMED, DigiBooster, Sonic Arranger, and synth/chip trackers.
+- `FLT8`, MED/OctaMED, DigiBooster, Sonic Arranger, and synth/chip trackers.
 - LMMS schema 1.3, `.mmpz`, embedded sample data, and relative external paths.
-- Batch/directory conversion, concurrency, watch mode, and dry-run.
-- XM, S3M, IT, and non-Amiga tracker formats.
+- Directory scanning, output-directory batch flags (`--outdir`), concurrency, watch mode, and dry-run.
+- XM, IT, and non-Amiga tracker formats.
+- S3M features excluded by `015`, `019`, and `020`: OPL/Adlib instruments, DP30ADPCM, and the unsupported S3M commands/subcommands listed in `020`.
 - GUI, TUI, web UI, audio preview, Debian packaging, and `--validate`.
 
 ## Tasks
