@@ -122,16 +122,30 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "mmpzify: convert requires an input")
 		return 2
 	}
-	if len(inputs) > 1 {
-		fmt.Fprintln(stderr, "mmpzify: convert accepts one file")
+	if output != "" && len(inputs) > 1 {
+		fmt.Fprintln(stderr, "mmpzify: --output requires a single input")
 		return 2
+	}
+	for _, input := range inputs {
+		if info, err := os.Stat(input); err == nil && info.IsDir() {
+			fmt.Fprintln(stderr, "mmpzify: directory inputs are not supported")
+			return 2
+		}
 	}
 
-	input := inputs[0]
-	if info, err := os.Stat(input); err == nil && info.IsDir() {
-		fmt.Fprintln(stderr, "mmpzify: directory inputs are not supported")
-		return 2
+	for _, input := range inputs {
+		if code := convertOne(
+			input, output, sampleDir, wavRate, interp, overwrite, jsonOutput, strict,
+			parseOptions, seqOptions, stdout, stderr,
+		); code != 0 {
+			return code
+		}
 	}
+	return 0
+}
+
+func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, interp int, overwrite, jsonOutput, strict bool, parseOptions mod.Options, seqOptions sequencer.Options, stdout, stderr io.Writer) int {
+	output := requestedOutput
 	if output == "" {
 		output = defaultMMPOutput(input)
 	}
@@ -184,6 +198,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 
+	sampleDir := requestedSampleDir
 	if sampleDir == "" {
 		sampleDir = strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
 	}

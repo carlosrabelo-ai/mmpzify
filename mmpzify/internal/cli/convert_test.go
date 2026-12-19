@@ -259,7 +259,7 @@ func TestConvertUsageErrors(t *testing.T) {
 		{name: "missing max rows", args: []string{"--max-rows"}, want: "mmpzify: missing value for --max-rows\n"},
 		{name: "zero max rows", args: []string{"--max-rows", "0"}, want: "mmpzify: invalid value for --max-rows: 0\n"},
 		{name: "invalid max rows", args: []string{"--max-rows", "abc"}, want: "mmpzify: invalid value for --max-rows: abc\n"},
-		{name: "two inputs", args: []string{"a.mod", "b.mod"}, want: "mmpzify: convert accepts one file\n"},
+		{name: "two inputs with output", args: []string{"a.mod", "b.mod", "--output", "out.mmp"}, want: "mmpzify: --output requires a single input\n"},
 		{name: "no input", args: []string{}, want: "mmpzify: convert requires an input\n"},
 	}
 

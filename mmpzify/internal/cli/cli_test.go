@@ -34,7 +34,7 @@ func TestHelp(t *testing.T) {
 Commands:
   inspect <file>       Print MOD header and sample summary
   plan <file>          Print flattened order, tempo, and events
-  convert <file>       Convert a MOD file to .mmp
+  convert <file>...    Convert one or more MOD files to .mmp
   --version            Print version
   --help               Print this help
 
