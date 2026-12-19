@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -14,10 +15,20 @@ import (
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/sequencer"
 )
 
+type convertResult struct {
+	OK       bool     `json:"ok"`
+	Output   string   `json:"output"`
+	Schema   string   `json:"schema"`
+	Bytes    int      `json:"bytes"`
+	Warnings []string `json:"warnings"`
+}
+
 func runConvert(args []string, stdout, stderr io.Writer) int {
 	output := ""
 	overwrite := false
 	interp := 1
+	jsonOutput := false
+	strict := false
 	var parseOptions mod.Options
 	var seqOptions sequencer.Options
 	var inputs []string
@@ -34,6 +45,11 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 			output = args[i]
 		case "--overwrite":
 			overwrite = true
+		case "--json":
+			jsonOutput = true
+		case "--strict":
+			strict = true
+			parseOptions.Strict = true
 		case "--interp":
 			if i+1 >= len(args) {
 				fmt.Fprintln(stderr, "mmpzify: missing value for --interp")
@@ -138,6 +154,9 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 
 	plan, buildDiagnostics := sequencer.Build(project, seqOptions)
 	diagnostics = append(diagnostics, buildDiagnostics...)
+	if strict {
+		promoteStrictWarnings(diagnostics)
+	}
 	printDiagnostics(stderr, diagnostics)
 	if code := exitCodeForDiagnostics(diagnostics); code != 0 {
 		return code
@@ -158,6 +177,24 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "mmpzify: %v\n", err)
 		return 5
+	}
+	if jsonOutput {
+		warnings := make([]string, 0, len(diagnostics))
+		for _, diagnostic := range diagnostics {
+			warnings = append(warnings, diagnostic.Code)
+		}
+		result := convertResult{
+			OK:       true,
+			Output:   output,
+			Schema:   "1.2",
+			Bytes:    int(info.Size()),
+			Warnings: warnings,
+		}
+		if err := json.NewEncoder(stdout).Encode(result); err != nil {
+			fmt.Fprintf(stderr, "mmpzify: %v\n", err)
+			return 5
+		}
+		return 0
 	}
 	fmt.Fprintf(stdout, "convert: wrote %s (%d bytes, schema 1.2)\n", output, info.Size())
 	fmt.Fprintf(stdout, "instrument tracks: %d\n", len(plan.Channels))

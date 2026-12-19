@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -474,4 +475,137 @@ func TestConvertSafetyLimitExitCode(t *testing.T) {
 	if !strings.Contains(stderr.String(), "E_ROW_LIMIT") {
 		t.Fatalf("stderr = %q, want E_ROW_LIMIT", stderr.String())
 	}
+}
+
+func TestConvertJSON(t *testing.T) {
+	t.Run("clean output", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeConvertInput(t, dir, "song.mod")
+		output := filepath.Join(dir, "out.mmp")
+		var stdout, stderr bytes.Buffer
+		if code := runConvert([]string{input, "--output", output, "--json"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %q, want empty", stderr.String())
+		}
+		info, err := os.Stat(output)
+		if err != nil {
+			t.Fatalf("Stat() error = %v", err)
+		}
+		const wantPrefix = `{"ok":true,"output":"`
+		if !strings.HasPrefix(stdout.String(), wantPrefix) {
+			t.Fatalf("stdout = %q, want JSON object", stdout.String())
+		}
+		if !strings.Contains(stdout.String(), `"schema":"1.2"`) {
+			t.Fatalf("stdout = %q, want schema 1.2", stdout.String())
+		}
+		if !strings.Contains(stdout.String(), `"bytes":`+itoaTest(int(info.Size()))) {
+			t.Fatalf("stdout = %q, want bytes %d", stdout.String(), info.Size())
+		}
+		if !strings.HasSuffix(stdout.String(), `,"warnings":[]}`+"\n") {
+			t.Fatalf("stdout = %q, want empty warnings array", stdout.String())
+		}
+		var result convertResult
+		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			t.Fatalf("JSON decode error = %v", err)
+		}
+		if !result.OK || result.Output != output || result.Schema != "1.2" || result.Bytes != int(info.Size()) {
+			t.Fatalf("result = %+v, want ok/output/schema/bytes", result)
+		}
+		if result.Warnings == nil || len(result.Warnings) != 0 {
+			t.Fatalf("warnings = %v, want empty non-nil", result.Warnings)
+		}
+	})
+
+	t.Run("with warning", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeConvertInput(t, dir, "song.mod")
+		data, err := os.ReadFile(input)
+		if err != nil {
+			t.Fatalf("ReadFile() error = %v", err)
+		}
+		data[0x14+0x19] = 99
+		if err := os.WriteFile(input, data, 0o644); err != nil {
+			t.Fatalf("WriteFile() error = %v", err)
+		}
+		output := filepath.Join(dir, "out.mmp")
+		var stdout, stderr bytes.Buffer
+		if code := runConvert([]string{input, "--output", output, "--json"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+		}
+		if !strings.Contains(stderr.String(), "W_VOLUME_CLAMPED") {
+			t.Fatalf("stderr = %q, want W_VOLUME_CLAMPED", stderr.String())
+		}
+		var result convertResult
+		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			t.Fatalf("JSON decode error = %v", err)
+		}
+		if len(result.Warnings) != 1 || result.Warnings[0] != "W_VOLUME_CLAMPED" {
+			t.Fatalf("warnings = %v, want [W_VOLUME_CLAMPED]", result.Warnings)
+		}
+	})
+}
+
+func TestConvertStrict(t *testing.T) {
+	t.Run("clean input", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeConvertInput(t, dir, "song.mod")
+		output := filepath.Join(dir, "out.mmp")
+		var stdout, stderr bytes.Buffer
+		if code := runConvert([]string{input, "--output", output, "--strict"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
+		}
+		if _, err := os.Stat(output); err != nil {
+			t.Fatalf("Stat(output) error = %v", err)
+		}
+	})
+
+	t.Run("parser warning", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writeConvertInput(t, dir, "song.mod")
+		data, err := os.ReadFile(input)
+		if err != nil {
+			t.Fatalf("ReadFile() error = %v", err)
+		}
+		data[0x14+0x19] = 99
+		if err := os.WriteFile(input, data, 0o644); err != nil {
+			t.Fatalf("WriteFile() error = %v", err)
+		}
+		output := filepath.Join(dir, "out.mmp")
+		var stdout, stderr bytes.Buffer
+		if code := runConvert([]string{input, "--output", output, "--strict"}, &stdout, &stderr); code != 4 {
+			t.Fatalf("runConvert() = %d, want 4", code)
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("stdout = %q, want empty", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "W_VOLUME_CLAMPED") {
+			t.Fatalf("stderr = %q, want W_VOLUME_CLAMPED", stderr.String())
+		}
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Fatalf("output should not exist: %v", err)
+		}
+	})
+
+	t.Run("sequencer warning", func(t *testing.T) {
+		dir := t.TempDir()
+		input := writePlanMod(t, []int{0}, 1, map[[3]int][4]byte{
+			{0, 0, 0}: {0, 0, 0x0F, 0x00},
+		})
+		output := filepath.Join(dir, "out.mmp")
+		var stdout, stderr bytes.Buffer
+		if code := runConvert([]string{input, "--output", output, "--strict"}, &stdout, &stderr); code != 4 {
+			t.Fatalf("runConvert() = %d, want 4", code)
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("stdout = %q, want empty", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "W_F00") {
+			t.Fatalf("stderr = %q, want W_F00", stderr.String())
+		}
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Fatalf("output should not exist: %v", err)
+		}
+	})
 }
