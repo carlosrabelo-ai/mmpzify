@@ -6,7 +6,8 @@ A Go CLI that converts 31-sample ProTracker MOD, 4-channel 15-sample SoundTracke
 
 - 31-sample ProTracker MOD, 4-channel 15-sample SoundTracker MOD, and ScreamTracker III (S3M) input.
 - LMMS schema 1.2 `.mmp` output with external 16-bit PCM WAV samples.
-- Notes, tempo automation, sample loops, volume and pan automation, pitch effects, sample offsets, retrigger, and note delay.
+- Notes, tempo automation, sample loops, volume and pan automation, pitch effects (including arpeggio, portamento with glissando, vibrato/tremolo waveforms, and finetune), sample offsets, retrigger, and note delay.
+- Deterministic handling of dual-nibble volume slides and multiple jump effects; warnings are emitted only for unsupported effects and out-of-range data.
 - `inspect` and `plan` debugging commands.
 - Deterministic XML and atomic output writes.
 - Stable diagnostic codes and exit codes.
@@ -53,7 +54,7 @@ Limitations:
 - S3M support covers unpacked mono 8-bit PCM and active PCM channels; OPL/Adlib instruments are skipped with a warning, Adlib channel settings are ignored with a warning, DP30ADPCM/stereo/16-bit samples are rejected (`E_UNSUPPORTED_S3M_SAMPLE`), and unsupported S3M commands are reported as warnings.
 - Output is `.mmp` schema 1.2 only: no `.mmpz`, no schema 1.3, and no embedded samples.
 - `convert` accepts one or more positional input files (for example a shell-expanded glob), but directory scanning, recursive traversal, output-directory batch mode, parallel jobs, watch mode, and dry-run are not supported.
-- Unsupported effects and out-of-range values are reported as diagnostics.
+- Unsupported effects and out-of-range values are reported as diagnostics; implemented MOD effects (glissando, vibrato/tremolo waveforms, dual-nibble volume slides, and multiple jumps on a row) are applied without those warnings.
 
 ## CLI Usage
 
