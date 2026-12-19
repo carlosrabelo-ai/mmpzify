@@ -1,0 +1,27 @@
+# SECRETS
+.env
+.env.*
+*.pem
+*.key
+
+# GO
+bin/*
+!bin/.gitkeep
+dist/
+/mmpzify
+!/mmpzify/
+build/
+*.out
+*.test
+coverage.html
+
+# EDITORS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
