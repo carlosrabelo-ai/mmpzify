@@ -1,6 +1,8 @@
 package sequencer
 
 import (
+	"fmt"
+
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
@@ -13,6 +15,35 @@ type pitchTick struct {
 func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, pattern, row, channel int) ([]pitchTick, []diag.Diagnostic) {
 	if speed <= 0 {
 		speed = defaultSpeed
+	}
+	context := diag.Context{Pattern: pattern, Row: row, Channel: channel}
+	if effect == 0xE {
+		switch param >> 4 {
+		case 0x0:
+			return nil, []diag.Diagnostic{{
+				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
+				Message: "E0x filter is not supported", Context: context,
+			}}
+		case 0x3:
+			return nil, []diag.Diagnostic{{
+				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
+				Message: "E3x glissando is not supported", Context: context,
+			}}
+		case 0x4:
+			waveform := param & 0x0F
+			if waveform >= 1 && waveform <= 3 {
+				return nil, []diag.Diagnostic{{
+					Code: "W_WAVEFORM_UNSUPPORTED", Severity: diag.Warning,
+					Message: fmt.Sprintf("vibrato waveform %d is not supported", waveform), Context: context,
+				}}
+			}
+			return nil, nil
+		case 0xF:
+			return nil, []diag.Diagnostic{{
+				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
+				Message: "EFx invert loop is not supported", Context: context,
+			}}
+		}
 	}
 	if !state.noteActive || state.period == 0 {
 		return nil, nil
