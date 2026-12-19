@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestConvertDefaultOutputBesideInput(t *testing.T) {
+func TestConvertDefaultOutputFolder(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "song.mod")
 	if err := os.WriteFile(input, readFixture(t), 0o644); err != nil {
@@ -25,12 +25,15 @@ func TestConvertDefaultOutputBesideInput(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
 
-	output := filepath.Join(dir, "song.mmp")
+	output := filepath.Join(dir, "song", "song.mmp")
 	info, err := os.Stat(output)
 	if err != nil {
 		t.Fatalf("Stat(output) error = %v", err)
 	}
-	sampleDir := strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+	sampleDir := filepath.Join(dir, "song")
+	if _, err := os.Stat(filepath.Join(sampleDir, "song_S01.wav")); err != nil {
+		t.Fatalf("Stat(WAV) error = %v", err)
+	}
 	wantStdout := "convert: wrote " + output + " (" + itoaTest(int(info.Size())) + " bytes, schema 1.2)\ninstruments: 1 external -> " + sampleDir + "\ninstrument tracks: 1\nsample variants: 0 (limit 64)\n"
 	if stdout.String() != wantStdout {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), wantStdout)
@@ -108,7 +111,7 @@ func TestConvertOutputFlag(t *testing.T) {
 			if _, err := os.Stat(output); err != nil {
 				t.Fatalf("Stat(output) error = %v", err)
 			}
-			if _, err := os.Stat(filepath.Join(dir, "song.mmp")); !os.IsNotExist(err) {
+			if _, err := os.Stat(filepath.Join(dir, "song", "song.mmp")); !os.IsNotExist(err) {
 				t.Fatalf("default output was written despite %s: %v", tt.flag, err)
 			}
 			if !strings.HasPrefix(stdout.String(), "convert: wrote "+output+" (") {

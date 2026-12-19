@@ -29,8 +29,8 @@ func TestMultipleInputsOutputFlagRejected(t *testing.T) {
 		if _, err := os.Stat(output); !os.IsNotExist(err) {
 			t.Fatalf("%s output should not be written: %v", flag, err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "a.mmp")); !os.IsNotExist(err) {
-			t.Fatalf("%s a.mmp should not be written: %v", flag, err)
+		if _, err := os.Stat(filepath.Join(dir, "a", "a.mmp")); !os.IsNotExist(err) {
+			t.Fatalf("%s a/a.mmp should not be written: %v", flag, err)
 		}
 	}
 }
@@ -53,8 +53,8 @@ func TestMultipleInputsDirectoryRejected(t *testing.T) {
 	if stderr.String() != want {
 		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "a.mmp")); !os.IsNotExist(err) {
-		t.Fatalf("a.mmp should not be written before directory pre-check: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "a", "a.mmp")); !os.IsNotExist(err) {
+		t.Fatalf("a/a.mmp should not be written before directory pre-check: %v", err)
 	}
 }
 
@@ -102,11 +102,11 @@ func TestMultipleInputsDefaultOutputs(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
 	for _, stem := range []string{"first", "second"} {
-		if _, err := os.Stat(filepath.Join(dir, stem+".mmp")); err != nil {
-			t.Fatalf("Stat(%s.mmp) error = %v", stem, err)
+		folder := filepath.Join(dir, stem)
+		if _, err := os.Stat(filepath.Join(folder, stem+".mmp")); err != nil {
+			t.Fatalf("Stat(%s/%s.mmp) error = %v", stem, stem, err)
 		}
-		sampleDir := filepath.Join(dir, stem+".samples")
-		if _, err := os.Stat(filepath.Join(sampleDir, stem+"_S01.wav")); err != nil {
+		if _, err := os.Stat(filepath.Join(folder, stem+"_S01.wav")); err != nil {
 			t.Fatalf("Stat(%s WAV) error = %v", stem, err)
 		}
 	}
@@ -124,11 +124,11 @@ func TestMultipleInputsMixedLayouts(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
 	for _, rel := range []string{
-		"first.mmp",
-		filepath.Join("first.samples", "first_S01.wav"),
-		"fifteen.mmp",
-		filepath.Join("fifteen.samples", "fifteen_S01.wav"),
-		filepath.Join("fifteen.samples", "fifteen_S15.wav"),
+		filepath.Join("first", "first.mmp"),
+		filepath.Join("first", "first_S01.wav"),
+		filepath.Join("fifteen", "fifteen.mmp"),
+		filepath.Join("fifteen", "fifteen_S01.wav"),
+		filepath.Join("fifteen", "fifteen_S15.wav"),
 	} {
 		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
 			t.Fatalf("Stat(%s) error = %v", rel, err)
@@ -147,18 +147,19 @@ func TestMultipleInputsHumanSummaryOrder(t *testing.T) {
 	if code := runConvert([]string{first, second}, &stdout, &stderr); code != 0 {
 		t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
 	}
-	firstInfo, err := os.Stat(filepath.Join(dir, "first.mmp"))
+	firstInfo, err := os.Stat(filepath.Join(dir, "first", "first.mmp"))
 	if err != nil {
 		t.Fatalf("Stat(first) error = %v", err)
 	}
-	secondInfo, err := os.Stat(filepath.Join(dir, "second.mmp"))
+	secondInfo, err := os.Stat(filepath.Join(dir, "second", "second.mmp"))
 	if err != nil {
 		t.Fatalf("Stat(second) error = %v", err)
 	}
 	block := func(stem string, size int64) string {
-		return "convert: wrote " + filepath.Join(dir, stem+".mmp") +
+		folder := filepath.Join(dir, stem)
+		return "convert: wrote " + filepath.Join(folder, stem+".mmp") +
 			" (" + itoaTest(int(size)) + " bytes, schema 1.2)\n" +
-			"instruments: 1 external -> " + filepath.Join(dir, stem+".samples") + "\n" +
+			"instruments: 1 external -> " + folder + "\n" +
 			"instrument tracks: 1\n" +
 			"sample variants: 0 (limit 64)\n"
 	}
@@ -182,15 +183,15 @@ func TestMultipleInputsSampleDir(t *testing.T) {
 			t.Fatalf("Stat(%s) error = %v", name, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "first.samples")); !os.IsNotExist(err) {
-		t.Fatalf("default per-input sample dir should not be created: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "first", "first_S01.wav")); !os.IsNotExist(err) {
+		t.Fatalf("default per-input sample WAV should not be created: %v", err)
 	}
 	if strings.Count(stdout.String(), "instruments: 1 external -> "+shared+"\n") != 2 {
 		t.Fatalf("stdout = %q, want shared sample dir twice", stdout.String())
 	}
-	xml, err := os.ReadFile(filepath.Join(dir, "second.mmp"))
+	xml, err := os.ReadFile(filepath.Join(dir, "second", "second.mmp"))
 	if err != nil {
-		t.Fatalf("ReadFile(second.mmp) error = %v", err)
+		t.Fatalf("ReadFile(second/second.mmp) error = %v", err)
 	}
 	absWav, err := filepath.Abs(filepath.Join(shared, "second_S01.wav"))
 	if err != nil {
@@ -212,16 +213,16 @@ func TestMultipleInputsContinueAfterFailure(t *testing.T) {
 	if !strings.Contains(stderr.String(), "missing.mod") {
 		t.Fatalf("stderr = %q, want missing input error", stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "convert: wrote "+filepath.Join(dir, "second.mmp")+" (") {
+	if !strings.Contains(stdout.String(), "convert: wrote "+filepath.Join(dir, "second", "second.mmp")+" (") {
 		t.Fatalf("stdout = %q, want second conversion summary", stdout.String())
 	}
 	if strings.Contains(stdout.String(), "missing.mmp") {
 		t.Fatalf("stdout = %q, should not summarize failed input", stdout.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "second.mmp")); err != nil {
-		t.Fatalf("Stat(second.mmp) error = %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "second", "second.mmp")); err != nil {
+		t.Fatalf("Stat(second/second.mmp) error = %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "second.samples", "second_S01.wav")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "second", "second_S01.wav")); err != nil {
 		t.Fatalf("Stat(second WAV) error = %v", err)
 	}
 
@@ -243,8 +244,8 @@ func TestMultipleInputsContinueAfterFailure(t *testing.T) {
 	if !strings.Contains(stderr.String(), "E_BAD_MAGIC") {
 		t.Fatalf("stderr = %q, want E_BAD_MAGIC", stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "third.mmp")); err != nil {
-		t.Fatalf("Stat(third.mmp) error = %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "third", "third.mmp")); err != nil {
+		t.Fatalf("Stat(third/third.mmp) error = %v", err)
 	}
 }
 
@@ -272,12 +273,12 @@ func TestMultipleInputsFirstFailureExitCode(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_ = os.Remove(filepath.Join(dir, "valid.mmp"))
+			_ = os.Remove(filepath.Join(dir, "valid", "valid.mmp"))
 			var stdout, stderr bytes.Buffer
 			if code := runConvert(tt.args, &stdout, &stderr); code != tt.want {
 				t.Fatalf("runConvert() = %d, want %d; stderr = %q", code, tt.want, stderr.String())
 			}
-			if _, err := os.Stat(filepath.Join(dir, "valid.mmp")); err != nil {
+			if _, err := os.Stat(filepath.Join(dir, "valid", "valid.mmp")); err != nil {
 				t.Fatalf("valid input should still convert: %v", err)
 			}
 		})
@@ -288,9 +289,12 @@ func TestMultipleInputsOverwritePerFile(t *testing.T) {
 	dir := t.TempDir()
 	first := copyNamedFixture(t, dir, "one_sample.mod", "first.mod")
 	second := copyNamedFixture(t, dir, "one_sample.mod", "second.mod")
-	firstOutput := filepath.Join(dir, "first.mmp")
+	firstOutput := filepath.Join(dir, "first", "first.mmp")
+	if err := os.MkdirAll(filepath.Dir(firstOutput), 0o755); err != nil {
+		t.Fatalf("MkdirAll() error = %v", err)
+	}
 	if err := os.WriteFile(firstOutput, []byte("old"), 0o644); err != nil {
-		t.Fatalf("WriteFile(old first.mmp) error = %v", err)
+		t.Fatalf("WriteFile(old first/first.mmp) error = %v", err)
 	}
 	var stdout, stderr bytes.Buffer
 	if code := runConvert([]string{first, second}, &stdout, &stderr); code != 5 {
@@ -302,10 +306,10 @@ func TestMultipleInputsOverwritePerFile(t *testing.T) {
 	if got, err := os.ReadFile(firstOutput); err != nil || string(got) != "old" {
 		t.Fatalf("first.mmp modified on failure: %q err=%v", got, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "first.samples")); !os.IsNotExist(err) {
-		t.Fatalf("first.samples should not be created: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "first", "first_S01.wav")); !os.IsNotExist(err) {
+		t.Fatalf("first sample WAV should not be created: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "second.mmp")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "second", "second.mmp")); err != nil {
 		t.Fatalf("second input should still convert: %v", err)
 	}
 
@@ -342,10 +346,10 @@ func TestMultipleInputsStrictPerFile(t *testing.T) {
 	if !strings.Contains(stderr.String(), "W_UNUSED_BYTES") {
 		t.Fatalf("stderr = %q, want W_UNUSED_BYTES", stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "warn.mmp")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "warn", "warn.mmp")); !os.IsNotExist(err) {
 		t.Fatalf("strict-failed input must not write output: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "clean.mmp")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "clean", "clean.mmp")); err != nil {
 		t.Fatalf("clean input should still convert: %v", err)
 	}
 }
@@ -374,7 +378,7 @@ func TestMultipleInputsJSONLines(t *testing.T) {
 		if i == 1 {
 			stem = "second"
 		}
-		if !result.OK || result.Output != filepath.Join(dir, stem+".mmp") || result.Schema != "1.2" || result.Bytes == 0 {
+		if !result.OK || result.Output != filepath.Join(dir, stem, stem+".mmp") || result.Schema != "1.2" || result.Bytes == 0 {
 			t.Fatalf("line %d result = %+v", i, result)
 		}
 	}

@@ -68,10 +68,10 @@ Limitações:
 ./bin/mmpzify convert ~/mod/*.mod --overwrite
 ```
 
-- Regra de saída padrão: `<input stem>.mmp` ao lado do arquivo de entrada.
-- Diretório padrão de samples: `<output stem>.samples`.
+- Regra de saída padrão: `<input dir>/<stem>/<stem>.mmp`, dentro de uma pasta com o nome da entrada sem extensão.
+- Diretório padrão de samples: essa pasta de saída quando `--output` é omitido, então os WAVs ficam diretamente ao lado do `.mmp`; com `--output` explícito, `<output stem>.samples`.
 - O `convert` aceita um ou mais arquivos de entrada e os processa na ordem dos argumentos; globs do shell, como `~/mod/*.mod`, são expandidos pelo shell antes do `mmpzify` executar.
-- Com múltiplos inputs, cada input usa sua própria saída padrão e seu próprio diretório de samples. `--sample-dir` se aplica a todos os inputs, e `--overwrite` se aplica por input.
+- Com múltiplos inputs, cada input usa sua própria pasta de saída padrão, com os WAVs diretamente dentro dela. `--sample-dir` se aplica a todos os inputs, e `--overwrite` se aplica por input.
 - `--output`/`-o` é válido somente com um único input; com múltiplos inputs falha com `mmpzify: --output requires a single input` e exit `2`.
 - Uma falha por input não interrompe os inputs restantes; o processo termina com o código do primeiro input que falhou. Erros de uso retornam exit `2` antes de gravar qualquer arquivo.
 - A saída humana imprime um bloco de resumo de quatro linhas por input convertido com sucesso; `--json` imprime um objeto JSON por input convertido com sucesso, um por linha.
@@ -81,8 +81,8 @@ Flags:
 
 | Flag | Padrão | Significado |
 | --- | --- | --- |
-| `--output`, `-o <path>` | `<input stem>.mmp` ao lado da entrada | Caminho de saída `.mmp` (somente um input) |
-| `--sample-dir <dir>` | `<output stem>.samples` | Diretório compartilhado de WAVs externos para todos os inputs |
+| `--output`, `-o <path>` | `<input dir>/<stem>/<stem>.mmp` | Caminho de saída `.mmp` (somente um input) |
+| `--sample-dir <dir>` | pasta de saída padrão, ou `<output stem>.samples` com `--output` | Diretório compartilhado de WAVs externos para todos os inputs |
 | `--wav-rate <hz>` | `0` | Sobrescreve a taxa de amostragem do WAV (`0` usa a taxa do sample) |
 | `--interp 0\|1\|2` | `1` | Modo de interpolação do AFP |
 | `--assume-channels N` | `0` | Sobrescreve a contagem de canais do MOD (`1..32`) |

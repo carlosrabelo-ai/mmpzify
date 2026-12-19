@@ -68,10 +68,10 @@ Limitations:
 ./bin/mmpzify convert ~/mod/*.mod --overwrite
 ```
 
-- Default output rule: `<input stem>.mmp` beside the input file.
-- Default sample directory: `<output stem>.samples`.
+- Default output rule: `<input dir>/<stem>/<stem>.mmp`, inside a folder named after the input stem.
+- Default sample directory: that output folder when `--output` is omitted, so WAVs sit directly beside the `.mmp`; with explicit `--output`, `<output stem>.samples`.
 - `convert` accepts one or more input files and processes them in argument order; shell globs such as `~/mod/*.mod` are expanded by the shell before `mmpzify` runs.
-- With multiple inputs, each input uses its own default output and sample directory. `--sample-dir` applies to all inputs, and `--overwrite` applies per input.
+- With multiple inputs, each input uses its own default output folder, with WAVs directly inside it. `--sample-dir` applies to all inputs, and `--overwrite` applies per input.
 - `--output`/`-o` is valid only with a single input; with multiple inputs it fails with `mmpzify: --output requires a single input` and exit `2`.
 - A per-input failure does not stop remaining inputs; the process exits with the code of the first failed input. Usage errors exit `2` before writing any file.
 - Human output prints one four-line summary block per successful input; `--json` prints one JSON object per successful input, one per line.
@@ -81,8 +81,8 @@ Flags:
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--output`, `-o <path>` | `<input stem>.mmp` beside input | Output `.mmp` path (single input only) |
-| `--sample-dir <dir>` | `<output stem>.samples` | Shared external WAV directory for all inputs |
+| `--output`, `-o <path>` | `<input dir>/<stem>/<stem>.mmp` | Output `.mmp` path (single input only) |
+| `--sample-dir <dir>` | default output folder, or `<output stem>.samples` with `--output` | Shared external WAV directory for all inputs |
 | `--wav-rate <hz>` | `0` | Override WAV sample rate (`0` uses the sample rate) |
 | `--interp 0\|1\|2` | `1` | AFP interpolation mode |
 | `--assume-channels N` | `0` | Override MOD channel count (`1..32`) |

@@ -59,9 +59,12 @@ func TestDefaultSampleDir(t *testing.T) {
 	if code := runConvert([]string{input}, &stdout, &stderr); code != 0 {
 		t.Fatalf("runConvert() = %d, want 0; stderr = %q", code, stderr.String())
 	}
-	sampleDir := filepath.Join(dir, "one_sample.samples")
+	sampleDir := filepath.Join(dir, "one_sample")
 	if _, err := os.Stat(filepath.Join(sampleDir, "one_sample_S01.wav")); err != nil {
 		t.Fatalf("default sample WAV missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sampleDir, "one_sample.mmp")); err != nil {
+		t.Fatalf("default project missing: %v", err)
 	}
 	if want := "instruments: 1 external -> " + sampleDir + "\n"; !strings.Contains(stdout.String(), want) {
 		t.Fatalf("stdout = %q, want line %q", stdout.String(), want)

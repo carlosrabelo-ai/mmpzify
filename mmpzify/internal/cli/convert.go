@@ -202,7 +202,11 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 
 	sampleDir := requestedSampleDir
 	if sampleDir == "" {
-		sampleDir = strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+		if requestedOutput == "" {
+			sampleDir = filepath.Dir(output)
+		} else {
+			sampleDir = strings.TrimSuffix(output, filepath.Ext(output)) + ".samples"
+		}
 	}
 	sourceName := strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
 	exportOptions := lmms.ExportOptions{
@@ -256,7 +260,7 @@ func convertOne(input, requestedOutput, requestedSampleDir string, wavRate, inte
 
 func defaultMMPOutput(input string) string {
 	stem := strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
-	return filepath.Join(filepath.Dir(input), stem+".mmp")
+	return filepath.Join(filepath.Dir(input), stem, stem+".mmp")
 }
 
 func samePath(input, output string) bool {

@@ -19,8 +19,8 @@ Commands:
   --help               Print this help
 
 Options:
-  --output, -o <path>      Output .mmp path (default: <input stem>.mmp beside input)
-  --sample-dir <dir>       External WAV directory (default: <output stem>.samples)
+  --output, -o <path>      Output .mmp path (default: <input dir>/<stem>/<stem>.mmp)
+  --sample-dir <dir>       External WAV directory (default: output folder; explicit --output uses <output stem>.samples)
   --wav-rate <hz>          Override external WAV sample rate (0 = sample rate)
   --interp 0|1|2           AFP interpolation mode (default: 1)
   --assume-channels N      Override MOD channel count (1..32)
