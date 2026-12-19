@@ -58,3 +58,96 @@ type Sample struct {
 	Finetune    int
 	SHA256      string
 }
+
+// Plan is the flattened, format-independent sequence of channel events.
+type Plan struct {
+	Project    *Project
+	Channels   []ChannelPlan
+	Tempo      []TempoPoint
+	Automation []TrackAutomation
+	Variants   []SampleVariant
+	TotalTicks int
+	UsedPairs  []Pair
+}
+
+// SampleVariant is a derived sample used by one channel/sample/offset pair.
+type SampleVariant struct {
+	Channel int
+	Sample  int
+	Offset  int
+	Data    Sample
+}
+
+// Pair is a resolved channel/sample/offset combination.
+type Pair struct {
+	Channel int
+	Sample  int
+	Offset  int
+}
+
+// ChannelPlan is the monotonic event list for one channel.
+type ChannelPlan struct {
+	Index  int
+	Events []Event
+}
+
+// EventKind identifies a plan event.
+type EventKind int
+
+const (
+	EventNoteOn EventKind = iota
+	EventSetVolume
+	EventSetPan
+)
+
+// Event is one timed change on a channel.
+type Event struct {
+	Kind          EventKind
+	Tick          int
+	Channel       int
+	Sample        int
+	Offset        int
+	Period        int
+	Key           int
+	Detune        float64
+	DetunePoints  []DetunePoint
+	Volume        float64
+	Pan           int
+	Duration      int
+	Cut           bool
+	CutTick       int
+	SampleVolume  float64
+	SourcePattern int
+	SourceRow     int
+}
+
+// DetunePoint is one detuning automation value relative to the note start.
+type DetunePoint struct {
+	Tick  int
+	Value float64
+	Prog  int
+}
+
+// TempoPoint is a tempo/speed change at a tick.
+type TempoPoint struct {
+	Tick    int
+	BPM     int
+	Speed   int
+	BPMLmms float64
+}
+
+// AutomationPoint is one value of a track automation curve.
+type AutomationPoint struct {
+	Tick  int
+	Value float64
+	Prog  int
+}
+
+// TrackAutomation carries volume and pan curves for a channel/sample/offset pair.
+type TrackAutomation struct {
+	Channel int
+	Sample  int
+	Offset  int
+	Amp     []AutomationPoint
+	Pan     []AutomationPoint
+}

@@ -1,0 +1,53 @@
+// Package sequencer flattens a tracker project into a timed plan.
+package sequencer
+
+import (
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+)
+
+// Options controls sequence planning.
+type Options struct {
+	MaxRows           int
+	DXXWrap           bool
+	MaxSampleVariants int
+}
+
+type channelState struct {
+	index        int
+	sample       int
+	period       int
+	volume       int
+	pan          int
+	noteActive   bool
+	noteStart    int
+	noteKey      int
+	noteDetune   float64
+	effectMemory map[string]int
+	targetPeriod int
+	vibratoPos   int
+	vibratoSpeed int
+	vibratoDepth int
+	tremoloPos   int
+	tremoloSpeed int
+	tremoloDepth int
+	detuneOffset float64
+	loopStartRow int
+	loopCount    int
+}
+
+func newChannelState(index int) channelState {
+	return channelState{
+		index:        index,
+		volume:       64,
+		effectMemory: make(map[string]int),
+	}
+}
+
+// Build flattens a tracker project into a format-independent plan.
+func Build(project *tracker.Project, opts Options) (*tracker.Plan, []diag.Diagnostic) {
+	if project == nil {
+		return &tracker.Plan{}, nil
+	}
+	return &tracker.Plan{Project: project}, nil
+}
