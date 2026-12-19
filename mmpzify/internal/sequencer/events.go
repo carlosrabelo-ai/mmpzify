@@ -72,9 +72,34 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				state.pan = e8xPan(cell.Param & 0x0F)
 			}
 
+			speed := row.Speed
+			if speed <= 0 {
+				speed = defaultSpeed
+			}
+			rowTicks := row.Ticks
+			if rowTicks <= 0 {
+				rowTicks = ticksPerRow
+			}
+
 			madeNote := false
 			dropOffsetNote := false
+			dropDelayNote := false
 			noteOffset := 0
+			noteTick := row.Tick
+			if cell.Effect == 0xE && cell.Param>>4 == 0xD {
+				delay := cell.Param & 0x0F
+				if delay >= speed {
+					dropDelayNote = true
+					diagnostics = append(diagnostics, diag.Diagnostic{
+						Code:     "W_NOTE_DELAY_DROPPED",
+						Severity: diag.Warning,
+						Message:  fmt.Sprintf("note delay %d ticks exceeds speed %d", delay, speed),
+						Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
+					})
+				} else if delay > 0 {
+					noteTick = row.Tick + delay*rowTicks/speed
+				}
+			}
 			if cell.Effect == 0x9 && cell.Param != 0 {
 				if cell.Note == 0 {
 					diagnostics = append(diagnostics, diag.Diagnostic{
@@ -107,7 +132,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					}
 				}
 			}
-			if cell.Note != 0 && !dropOffsetNote {
+			if cell.Note != 0 && !dropOffsetNote && !dropDelayNote {
 				notePeriod := cell.Note
 				skipNote := false
 				if cell.Effect == 0x3 || cell.Effect == 0x5 {
@@ -119,7 +144,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					}
 				}
 				if !skipNote {
-					event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, notePeriod, row.Tick, patternIndex, row.Row)
+					event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, notePeriod, noteTick, patternIndex, row.Row)
 					diagnostics = append(diagnostics, noteDiagnostics...)
 					if ok {
 						event.Offset = noteOffset
@@ -131,14 +156,6 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				}
 			}
 
-			speed := row.Speed
-			if speed <= 0 {
-				speed = defaultSpeed
-			}
-			rowTicks := row.Ticks
-			if rowTicks <= 0 {
-				rowTicks = ticksPerRow
-			}
 			if cell.Effect == 0 && cell.Param != 0 && state.noteActive && state.period > 0 && noteIndexes[channel] >= 0 {
 				event := &channels[channel].Events[noteIndexes[channel]]
 				points := arpeggioDetunes(event.Detune, cell.Param>>4, cell.Param&0x0F, speed)
