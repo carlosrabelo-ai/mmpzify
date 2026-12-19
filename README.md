@@ -52,6 +52,7 @@ Limitations:
 
 ```bash
 ./bin/mmpzify --version
+./bin/mmpzify --help
 ./bin/mmpzify inspect testdata/mod/one_sample.mod
 ./bin/mmpzify plan testdata/mod/one_sample.mod
 ./bin/mmpzify convert testdata/mod/one_sample.mod
@@ -60,6 +61,7 @@ Limitations:
 
 - Default output rule: `<input stem>.mmp` beside the input file.
 - Default sample directory: `<output stem>.samples`.
+- `./bin/mmpzify --version` prints `mmpzify 0.1.0`, and `./bin/mmpzify --help` prints usage and flags.
 
 Flags:
 
