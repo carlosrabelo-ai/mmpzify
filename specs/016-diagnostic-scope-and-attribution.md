@@ -1,6 +1,6 @@
 # 016 — Diagnostic scope and attribution
 
-- Status: `specified`
+- Status: `implementing`
 - Depends on: `004`, `013`, `014`, `015`
 
 ## Goal
@@ -152,5 +152,5 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 016.1 Suppress cell-level diagnostics for unreachable patterns — compute the played-pattern set from `Orders[0:SongLength]`, keep physical decoding/output unchanged, cover MOD/15-sample/S3M reachable vs unreachable warnings and the `unreachable_pattern.mod` fixture; unit tests pass.
+- [x] 016.1 Suppress cell-level diagnostics for unreachable patterns — compute the played-pattern set from `Orders[0:SongLength]`, keep physical decoding/output unchanged, cover MOD/15-sample/S3M reachable vs unreachable warnings and the `unreachable_pattern.mod` fixture; unit tests pass.
 - [ ] 016.2 Prefix per-input stderr lines with the input path in multi-file convert — apply `mmpzify: <input>: ` to diagnostics and per-input errors only for two or more inputs, keep usage errors and single-input stderr unchanged, and cover JSON/stdout isolation; CLI tests pass.

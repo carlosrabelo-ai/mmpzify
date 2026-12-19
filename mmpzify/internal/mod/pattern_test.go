@@ -116,3 +116,45 @@ func TestBadSampleIndexWarning(t *testing.T) {
 		t.Fatalf("sample context = %d, want 32", diagnostic.Context.Sample)
 	}
 }
+
+func TestUnreachablePatternDiagnosticsSuppressed(t *testing.T) {
+	data := modFixture(t, "unreachable_pattern.mod")
+	project, diagnostics, err := ParseBytes(data, "unreachable.mod", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v; diagnostics = %v", err, diagnostics)
+	}
+	if hasDiagnostic(diagnostics, "W_BAD_SAMPLE_INDEX") {
+		t.Fatalf("diagnostics = %v, want no W_BAD_SAMPLE_INDEX for unreachable pattern", diagnostics)
+	}
+	if len(project.Patterns) != 2 {
+		t.Fatalf("patterns = %d, want 2 physical patterns", len(project.Patterns))
+	}
+	cell := project.Patterns[1].Cells[0]
+	if cell.Note != 0x1AC || cell.Instrument != 0 {
+		t.Fatalf("unreachable pattern cell = %+v, want decoded note 0x1AC instrument 0", cell)
+	}
+}
+
+func TestPlayedPatternBadSampleStillWarns(t *testing.T) {
+	data := append([]byte(nil), modFixture(t, "unreachable_pattern.mod")...)
+	copy(data[patternDataOffset:patternDataOffset+4], []byte{0x21, 0xAC, 0x00, 0x00})
+	project, diagnostics, err := ParseBytes(data, "reachable.mod", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v", err)
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "W_BAD_SAMPLE_INDEX" {
+			count++
+			if diagnostic.Context.ByteOffset != patternDataOffset {
+				t.Fatalf("warning offset = %d, want %d", diagnostic.Context.ByteOffset, patternDataOffset)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("W_BAD_SAMPLE_INDEX count = %d, want 1; diagnostics = %v", count, diagnostics)
+	}
+	if project.Patterns[0].Cells[0].Instrument != 0 {
+		t.Fatalf("played cell = %+v, want instrument 0", project.Patterns[0].Cells[0])
+	}
+}

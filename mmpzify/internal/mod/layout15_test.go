@@ -199,6 +199,26 @@ func Test15SampleBadSampleIndex(t *testing.T) {
 	}
 }
 
+func Test15SampleUnreachablePatternDiagnosticsSuppressed(t *testing.T) {
+	data := modFixture(t, "fifteen_sample.mod")
+	data[fifteenSongLengthOffset] = 1
+	copy(data[fifteenPatternDataOffset+1024:fifteenPatternDataOffset+1028], []byte{0x11, 0xAC, 0x00, 0x00})
+	project, diagnostics, err := ParseBytes(data, "unreachable15.mod", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v", err)
+	}
+	if hasDiagnostic(diagnostics, "W_BAD_SAMPLE_INDEX") {
+		t.Fatalf("diagnostics = %v, want no W_BAD_SAMPLE_INDEX for unreachable pattern 1", diagnostics)
+	}
+	if len(project.Patterns) != 2 {
+		t.Fatalf("patterns = %d, want 2", len(project.Patterns))
+	}
+	cell := project.Patterns[1].Cells[0]
+	if cell.Note != 0x1AC || cell.Instrument != 0 {
+		t.Fatalf("unreachable pattern cell = %+v, want note 0x1AC instrument 0", cell)
+	}
+}
+
 func Test15SampleStrictPromotion(t *testing.T) {
 	data := append(append([]byte(nil), modFixture(t, "fifteen_sample.mod")...), 0xAA)
 	_, diagnostics, err := ParseBytes(data, "strict.mod", Options{Strict: true})

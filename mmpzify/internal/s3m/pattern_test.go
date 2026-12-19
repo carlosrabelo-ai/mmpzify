@@ -25,6 +25,19 @@ func patternFixture(t *testing.T, packed []byte) []byte {
 	return appendPackedPattern(t, cloneFixture(t), packed)
 }
 
+func appendSecondPattern(t *testing.T, packed []byte) []byte {
+	t.Helper()
+	data := cloneFixture(t)
+	offset := len(data)
+	payload := make([]byte, 2+len(packed))
+	binary.LittleEndian.PutUint16(payload[0:2], uint16(len(payload)))
+	copy(payload[2:], packed)
+	data = append(data, payload...)
+	binary.LittleEndian.PutUint16(data[0x24:0x26], 2)
+	binary.LittleEndian.PutUint16(data[0x66:0x68], uint16(offset/16))
+	return data
+}
+
 func packedRows(rows ...[]byte) []byte {
 	out := make([]byte, 0, patternRows)
 	for i := 0; i < patternRows; i++ {
@@ -334,6 +347,58 @@ func TestBadPatternStream(t *testing.T) {
 				t.Fatalf("diagnostics = %+v, want error %s", diagnostics, tt.code)
 			}
 		})
+	}
+}
+
+func unreachablePatternFixture(t *testing.T) []byte {
+	t.Helper()
+	packed := packedRows(
+		cellBytes(0, 0x4C, 1, 0, 0, 0, 0x20),
+		cellBytes(0, 0x40, 2, 0, 0, 0, 0x20),
+		cellBytes(0, 0, 0, 0x50, 0, 0, 0x40),
+		cellBytes(0, 0, 0, 0, 0x09, 0x01, 0x80),
+	)
+	return appendSecondPattern(t, packed)
+}
+
+func TestS3MUnreachablePatternDiagnosticsSuppressed(t *testing.T) {
+	data := unreachablePatternFixture(t)
+	project, diagnostics, err := ParseBytes(data, "unreachable.s3m", Options{})
+	if err != nil {
+		t.Fatalf("ParseBytes() error = %v; diagnostics = %+v", err, diagnostics)
+	}
+	for _, code := range []string{"W_BAD_S3M_NOTE", "W_S3M_INSTRUMENT_OOB", "W_VOLUME_CLAMPED", "W_EFFECT_UNSUPPORTED"} {
+		if findDiagnostic(diagnostics, code) != nil {
+			t.Fatalf("diagnostics = %+v, want no %s for unreachable pattern", diagnostics, code)
+		}
+	}
+	if len(project.Patterns) != 2 {
+		t.Fatalf("patterns = %d, want 2 physical patterns", len(project.Patterns))
+	}
+	cells := project.Patterns[1].Cells
+	if cells[0].Note != 0 {
+		t.Fatalf("unreachable pattern cell row 0 = %+v, want Note 0", cells[0])
+	}
+	if cells[2].Note != 428 || cells[2].Instrument != 0 {
+		t.Fatalf("unreachable pattern cell row 1 = %+v, want Note 428 Instrument 0", cells[2])
+	}
+	if cells[4].Volume != 64 || !cells[4].VolumeSet {
+		t.Fatalf("unreachable pattern cell row 2 = %+v, want clamped Volume 64", cells[4])
+	}
+}
+
+func TestS3MReachablePatternStillWarns(t *testing.T) {
+	data := unreachablePatternFixture(t)
+	data[0x60] = 1
+	project, diagnostics, err := ParseBytes(data, "reachable.s3m", Options{})
+	if err != nil || project == nil {
+		t.Fatalf("ParseBytes() project=%v err=%v", project, err)
+	}
+	for _, code := range []string{"W_BAD_S3M_NOTE", "W_S3M_INSTRUMENT_OOB", "W_VOLUME_CLAMPED", "W_EFFECT_UNSUPPORTED"} {
+		d := findDiagnostic(diagnostics, code)
+		if d == nil || d.Severity != diag.Warning {
+			t.Fatalf("diagnostics = %+v, want warning %s from reachable pattern", diagnostics, code)
+		}
 	}
 }
 

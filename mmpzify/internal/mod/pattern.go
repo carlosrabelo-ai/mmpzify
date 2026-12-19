@@ -123,6 +123,10 @@ func parsePatterns(data []byte, patternCount, channels int) ([]tracker.Pattern, 
 }
 
 func parsePatternsAt(data []byte, patternCount, channels, patternOffset, maxSample int) ([]tracker.Pattern, []diag.Diagnostic) {
+	return parsePatternsAtReachable(data, patternCount, channels, patternOffset, maxSample, nil)
+}
+
+func parsePatternsAtReachable(data []byte, patternCount, channels, patternOffset, maxSample int, reachable map[int]bool) ([]tracker.Pattern, []diag.Diagnostic) {
 	patterns := make([]tracker.Pattern, patternCount)
 	var diagnostics []diag.Diagnostic
 	for p := 0; p < patternCount; p++ {
@@ -130,17 +134,30 @@ func parsePatternsAt(data []byte, patternCount, channels, patternOffset, maxSamp
 			Rows:  patternRows,
 			Cells: make([]tracker.Cell, patternRows*channels),
 		}
+		emitDiagnostics := reachable == nil || reachable[p]
 		for row := 0; row < patternRows; row++ {
 			for ch := 0; ch < channels; ch++ {
 				offset := patternOffset + (p*patternRows+row)*channels*cellSize + ch*cellSize
 				cell, cellDiagnostics := decodeCellWithMax(data[offset:offset+cellSize], offset, maxSample)
 				pattern.Cells[row*channels+ch] = cell
-				diagnostics = append(diagnostics, cellDiagnostics...)
+				if emitDiagnostics {
+					diagnostics = append(diagnostics, cellDiagnostics...)
+				}
 			}
 		}
 		patterns[p] = pattern
 	}
 	return patterns, diagnostics
+}
+
+func reachablePatterns(orders []int, patternCount int) map[int]bool {
+	reachable := make(map[int]bool)
+	for _, order := range orders {
+		if order >= 0 && order < patternCount {
+			reachable[order] = true
+		}
+	}
+	return reachable
 }
 
 func badOrder(message string) (int, []diag.Diagnostic, error) {

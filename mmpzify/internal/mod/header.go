@@ -100,8 +100,9 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		project.Orders[i] = int(data[layout.orderTableOffset+i])
 	}
 
-	project.Patterns, patternDiagnostics = parsePatternsAt(
+	project.Patterns, patternDiagnostics = parsePatternsAtReachable(
 		data, patternCount, channels, layout.patternDataOffset, layout.maxSample,
+		reachablePatterns(project.Orders, patternCount),
 	)
 	diagnostics = append(diagnostics, patternDiagnostics...)
 	diagnostics = append(diagnostics, parseSampleHeadersAt(

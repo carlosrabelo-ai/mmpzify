@@ -10,7 +10,7 @@ import (
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
 
-func parsePatterns(data []byte, ptrTableOffset, count, instrumentCount int, channelMap [32]int, patterns []tracker.Pattern, channels int) ([]diag.Diagnostic, error) {
+func parsePatterns(data []byte, ptrTableOffset, count, instrumentCount int, channelMap [32]int, patterns []tracker.Pattern, channels int, reachable map[int]bool) ([]diag.Diagnostic, error) {
 	var diagnostics []diag.Diagnostic
 	for patternIndex := 0; patternIndex < count; patternIndex++ {
 		entryOffset := ptrTableOffset + 2*patternIndex
@@ -35,7 +35,8 @@ func parsePatterns(data []byte, ptrTableOffset, count, instrumentCount int, chan
 			diagnostics = append(diagnostics, errorDiagnostic("E_TRUNCATED_S3M", message, q))
 			return diagnostics, errors.New(message)
 		}
-		decoded, patDiagnostics, err := decodePattern(data, q, q+packedLen, patternIndex, instrumentCount, channelMap, channels)
+		emitCellDiagnostics := reachable == nil || reachable[patternIndex]
+		decoded, patDiagnostics, err := decodePattern(data, q, q+packedLen, patternIndex, instrumentCount, channelMap, channels, emitCellDiagnostics)
 		if err != nil {
 			diagnostics = append(diagnostics, patDiagnostics...)
 			return diagnostics, err
@@ -47,7 +48,17 @@ func parsePatterns(data []byte, ptrTableOffset, count, instrumentCount int, chan
 	return diagnostics, nil
 }
 
-func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, channelMap [32]int, channels int) ([]tracker.Cell, []diag.Diagnostic, error) {
+func s3mReachablePatterns(orders []int, patternCount int) map[int]bool {
+	reachable := make(map[int]bool)
+	for _, order := range orders {
+		if order >= 0 && order < patternCount {
+			reachable[order] = true
+		}
+	}
+	return reachable
+}
+
+func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, channelMap [32]int, channels int, emitCellDiagnostics bool) ([]tracker.Cell, []diag.Diagnostic, error) {
 	cells := make([]tracker.Cell, patternRows*channels)
 	var diagnostics []diag.Diagnostic
 	pos := start + 2
@@ -113,6 +124,11 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 		}
 		cell := tracker.Cell{}
 		context := diag.Context{Pattern: patternIndex, Row: row, Channel: compact}
+		emitWarning := func(diagnostic diag.Diagnostic) {
+			if emitCellDiagnostics {
+				diagnostics = append(diagnostics, diagnostic)
+			}
+		}
 
 		if hasNoteInstrument {
 			if note != 0 {
@@ -122,7 +138,7 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 					message := fmt.Sprintf("pattern %d row %d note 0x%02X is invalid", patternIndex, row, note)
 					ctx := context
 					ctx.ByteOffset = noteOffset
-					diagnostics = append(diagnostics, diag.Diagnostic{
+					emitWarning(diag.Diagnostic{
 						Code:     "W_BAD_S3M_NOTE",
 						Severity: diag.Warning,
 						Message:  message,
@@ -143,7 +159,7 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 					ctx := context
 					ctx.ByteOffset = instrumentOffset
 					ctx.Sample = int(instrument)
-					diagnostics = append(diagnostics, diag.Diagnostic{
+					emitWarning(diag.Diagnostic{
 						Code:     "W_S3M_INSTRUMENT_OOB",
 						Severity: diag.Warning,
 						Message:  message,
@@ -160,7 +176,7 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 				message := fmt.Sprintf("pattern %d row %d volume %d clamped to 64", patternIndex, row, value)
 				ctx := context
 				ctx.ByteOffset = volumeOffset
-				diagnostics = append(diagnostics, diag.Diagnostic{
+				emitWarning(diag.Diagnostic{
 					Code:     "W_VOLUME_CLAMPED",
 					Severity: diag.Warning,
 					Message:  message,
@@ -182,7 +198,7 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 				ctx.ByteOffset = commandOffset
 				ctx.Effect = int(command)
 				ctx.Param = int(info)
-				diagnostics = append(diagnostics, diag.Diagnostic{
+				emitWarning(diag.Diagnostic{
 					Code:     "W_EFFECT_UNSUPPORTED",
 					Severity: diag.Warning,
 					Message:  message,

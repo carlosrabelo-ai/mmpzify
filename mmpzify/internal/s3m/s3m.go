@@ -183,6 +183,7 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 	}
 	patternDiagnostics, patternErr := parsePatterns(
 		data, patternPtrOffset, patternCount, instrumentCount, channelMap, project.Patterns, channels,
+		s3mReachablePatterns(project.Orders, patternCount),
 	)
 	diagnostics = append(diagnostics, patternDiagnostics...)
 	if patternErr != nil {
