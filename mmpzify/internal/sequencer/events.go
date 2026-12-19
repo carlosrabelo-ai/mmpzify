@@ -59,27 +59,47 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 			}
 
 			if cell.Note != 0 {
-				event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, cell.Note, row.Tick, patternIndex, row.Row)
-				diagnostics = append(diagnostics, noteDiagnostics...)
-				if ok {
-					channels[channel].Events = append(channels[channel].Events, event)
-					noteIndexes[channel] = len(channels[channel].Events) - 1
-					pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
+				notePeriod := cell.Note
+				skipNote := false
+				if cell.Effect == 0x3 || cell.Effect == 0x5 {
+					if cell.Instrument == 0 && state.noteActive {
+						skipNote = true
+						state.targetPeriod = cell.Note
+					} else if state.period > 0 {
+						notePeriod = state.period
+					}
+				}
+				if !skipNote {
+					event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, notePeriod, row.Tick, patternIndex, row.Row)
+					diagnostics = append(diagnostics, noteDiagnostics...)
+					if ok {
+						channels[channel].Events = append(channels[channel].Events, event)
+						noteIndexes[channel] = len(channels[channel].Events) - 1
+						pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
+					}
 				}
 			}
 
+			speed := row.Speed
+			if speed <= 0 {
+				speed = defaultSpeed
+			}
+			rowTicks := row.Ticks
+			if rowTicks <= 0 {
+				rowTicks = ticksPerRow
+			}
 			if cell.Effect == 0 && cell.Param != 0 && state.noteActive && state.period > 0 && noteIndexes[channel] >= 0 {
 				event := &channels[channel].Events[noteIndexes[channel]]
-				speed := row.Speed
-				if speed <= 0 {
-					speed = defaultSpeed
-				}
-				rowTicks := row.Ticks
-				if rowTicks <= 0 {
-					rowTicks = ticksPerRow
-				}
 				points := arpeggioDetunes(event.Detune, cell.Param>>4, cell.Param&0x0F, speed)
 				applyDetunePoints(event, points, row.Tick, rowTicks, speed)
+			}
+			if cell.Effect != 0 || cell.Param != 0 {
+				periods, pitchDiagnostics := dispatchPitch(state, cell.Effect, cell.Param, speed, cell.Note, patternIndex, row.Row, channel)
+				diagnostics = append(diagnostics, pitchDiagnostics...)
+				if len(periods) > 0 && noteIndexes[channel] >= 0 {
+					event := &channels[channel].Events[noteIndexes[channel]]
+					applyPitchPoints(event, periods, row.Tick, rowTicks, speed, 1)
+				}
 			}
 
 			switch cell.Effect {

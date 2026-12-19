@@ -1,10 +1,69 @@
 package sequencer
 
-import "github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+import (
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+)
 
 type pitchTick struct {
 	Tick   int
 	Period int
+}
+
+func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, pattern, row, channel int) ([]pitchTick, []diag.Diagnostic) {
+	if speed <= 0 {
+		speed = defaultSpeed
+	}
+	if !state.noteActive || state.period == 0 {
+		return nil, nil
+	}
+	switch effect {
+	case 0x1, 0x2:
+		if param == 0 {
+			return nil, nil
+		}
+		period := state.period
+		points := make([]pitchTick, 0, speed)
+		points = append(points, pitchTick{Tick: 0, Period: period})
+		for tick := 1; tick < speed; tick++ {
+			if effect == 0x1 {
+				period = slideUp(period, param)
+			} else {
+				period = slideDown(period, param)
+			}
+			points = append(points, pitchTick{Tick: tick, Period: period})
+		}
+		state.period = period
+		return points, nil
+	case 0x3:
+		effective := effectParam(state, effect, param)
+		target := toneTarget(cellPeriod, state)
+		if target == 0 || effective == 0 {
+			return nil, nil
+		}
+		period := state.period
+		points := make([]pitchTick, 0, speed)
+		points = append(points, pitchTick{Tick: 0, Period: period})
+		for tick := 1; tick < speed; tick++ {
+			period = toneSlide(period, target, effective)
+			points = append(points, pitchTick{Tick: tick, Period: period})
+		}
+		state.period = period
+		return points, nil
+	case 0xE:
+		sub := param >> 4
+		if sub == 1 || sub == 2 {
+			period := state.period
+			if sub == 1 {
+				period = fineSlideUp(period, param&0x0F)
+			} else {
+				period = fineSlideDown(period, param&0x0F)
+			}
+			state.period = period
+			return []pitchTick{{Tick: 0, Period: period}}, nil
+		}
+	}
+	return nil, nil
 }
 
 func effectParam(state *channelState, effect, param int) int {
