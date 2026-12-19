@@ -102,7 +102,7 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 			Order:     orderIndex,
 			Row:       row,
 			GlobalRow: globalRow,
-			Delay:     1,
+			Delay:     rowDelay(project, pattern, row),
 		})
 		visited[[2]int{orderIndex, row}] = struct{}{}
 
@@ -149,6 +149,20 @@ func hasPositionJump(project *tracker.Project, pattern tracker.Pattern, row int)
 		}
 	}
 	return false
+}
+
+func rowDelay(project *tracker.Project, pattern tracker.Pattern, row int) int {
+	for channel := 0; channel < project.Channels; channel++ {
+		index := row*project.Channels + channel
+		if index >= len(pattern.Cells) {
+			break
+		}
+		cell := pattern.Cells[index]
+		if cell.Effect == 0xE && cell.Param >= 0xE0 && cell.Param <= 0xEF {
+			return cell.Param - 0xE0 + 1
+		}
+	}
+	return 1
 }
 
 func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex int, opts Options, loops []loopState) (int, int, bool, bool, []diag.Diagnostic) {
