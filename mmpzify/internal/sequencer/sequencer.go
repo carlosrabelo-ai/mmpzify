@@ -59,13 +59,14 @@ func Build(project *tracker.Project, opts Options) (*tracker.Plan, []diag.Diagno
 	diagnostics = append(diagnostics, tempoDiagnostics...)
 
 	total := totalTicks(played)
-	channels, eventDiagnostics, pairs := buildEvents(project, played, total, opts)
+	channels, eventDiagnostics, pairs, automation := buildEvents(project, played, total, opts)
 	diagnostics = append(diagnostics, eventDiagnostics...)
 
 	return &tracker.Plan{
 		Project:    project,
 		Channels:   channels,
 		Tempo:      tempo,
+		Automation: automation,
 		TotalTicks: total,
 		UsedPairs:  pairs,
 	}, diagnostics

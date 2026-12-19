@@ -22,10 +22,11 @@ func totalTicks(played []playedRow) int {
 	return ((total + barTicks - 1) / barTicks) * barTicks
 }
 
-func buildEvents(project *tracker.Project, played []playedRow, total int, opts Options) ([]tracker.ChannelPlan, []diag.Diagnostic, []tracker.Pair) {
+func buildEvents(project *tracker.Project, played []playedRow, total int, opts Options) ([]tracker.ChannelPlan, []diag.Diagnostic, []tracker.Pair, []tracker.TrackAutomation) {
 	channels := make([]tracker.ChannelPlan, project.Channels)
 	states := make([]channelState, project.Channels)
 	noteIndexes := make([]int, project.Channels)
+	automation := newAutomationBuilder()
 	for i := range channels {
 		channels[i].Index = i
 		states[i] = newChannelState(i)
@@ -129,6 +130,33 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					SourcePattern: patternIndex,
 					SourceRow:     row.Row,
 				})
+				if noteIndexes[channel] >= 0 {
+					automation.amp(&channels[channel].Events[noteIndexes[channel]], row.Tick, volume, 0)
+				}
+			case 0xA:
+				if noteIndexes[channel] >= 0 && cell.Param != 0 {
+					event := &channels[channel].Events[noteIndexes[channel]]
+					if cell.Param>>4 > 0 && cell.Param&0x0F > 0 {
+						diagnostics = append(diagnostics, diag.Diagnostic{
+							Code:     "W_EFFECT_AMBIGUOUS",
+							Severity: diag.Warning,
+							Message:  fmt.Sprintf("ambiguous volume slide %02X", cell.Param),
+							Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
+						})
+						break
+					}
+					automation.amp(event, row.Tick, state.volume, 1)
+					for tick := 1; tick < speed; tick++ {
+						state.volume, _ = volumeSlide(state.volume, cell.Param)
+						automation.amp(event, row.Tick+tick*rowTicks/speed, state.volume, 1)
+					}
+				}
+			case 0xE:
+				sub := cell.Param >> 4
+				if (sub == 0xA || sub == 0xB) && noteIndexes[channel] >= 0 {
+					state.volume = fineVolume(state.volume, cell.Param)
+					automation.amp(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.volume, 1)
+				}
 			case 0x8:
 				state.pan = panLMMS(cell.Param)
 				channels[channel].Events = append(channels[channel].Events, tracker.Event{
@@ -173,7 +201,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 		}
 		return pairs[i].Offset < pairs[j].Offset
 	})
-	return channels, diagnostics, pairs
+	return channels, diagnostics, pairs, automation.build()
 }
 
 func makeNoteEvent(project *tracker.Project, state *channelState, sample, period, tick, patternIndex, row int) (tracker.Event, bool, []diag.Diagnostic) {
