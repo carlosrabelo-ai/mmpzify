@@ -1,0 +1,215 @@
+package sequencer
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
+)
+
+const barTicks = 192
+
+func totalTicks(played []playedRow) int {
+	if len(played) == 0 {
+		return 0
+	}
+	last := played[len(played)-1]
+	total := last.Tick + last.Ticks
+	if total == 0 {
+		return 0
+	}
+	return ((total + barTicks - 1) / barTicks) * barTicks
+}
+
+func buildEvents(project *tracker.Project, played []playedRow, total int, opts Options) ([]tracker.ChannelPlan, []diag.Diagnostic, []tracker.Pair) {
+	channels := make([]tracker.ChannelPlan, project.Channels)
+	states := make([]channelState, project.Channels)
+	noteIndexes := make([]int, project.Channels)
+	for i := range channels {
+		channels[i].Index = i
+		states[i] = newChannelState(i)
+		noteIndexes[i] = -1
+	}
+
+	var diagnostics []diag.Diagnostic
+	var pairs []tracker.Pair
+	for _, row := range played {
+		if row.Order < 0 || row.Order >= len(project.Orders) {
+			continue
+		}
+		patternIndex := project.Orders[row.Order]
+		if patternIndex < 0 || patternIndex >= len(project.Patterns) {
+			continue
+		}
+		pattern := project.Patterns[patternIndex]
+		for channel := 0; channel < project.Channels; channel++ {
+			index := row.Row*project.Channels + channel
+			if index >= len(pattern.Cells) {
+				break
+			}
+			cell := pattern.Cells[index]
+			state := &states[channel]
+
+			if cell.Instrument != 0 {
+				state.sample = cell.Instrument
+				if cell.Note == 0 {
+					state.volume = 64
+				}
+			}
+
+			if cell.Note != 0 {
+				event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, cell.Note, row.Tick, patternIndex, row.Row)
+				diagnostics = append(diagnostics, noteDiagnostics...)
+				if ok {
+					channels[channel].Events = append(channels[channel].Events, event)
+					noteIndexes[channel] = len(channels[channel].Events) - 1
+					pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
+				}
+			}
+
+			switch cell.Effect {
+			case 0xC:
+				volume := cell.Param
+				if volume > 64 {
+					volume = 64
+					diagnostics = append(diagnostics, diag.Diagnostic{
+						Code:     "W_VOLUME_CLAMPED",
+						Severity: diag.Warning,
+						Message:  fmt.Sprintf("volume %d clamped to 64", cell.Param),
+						Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
+					})
+				}
+				state.volume = volume
+				channels[channel].Events = append(channels[channel].Events, tracker.Event{
+					Kind:          tracker.EventSetVolume,
+					Tick:          row.Tick,
+					Channel:       channel,
+					Volume:        float64(volume),
+					SourcePattern: patternIndex,
+					SourceRow:     row.Row,
+				})
+			case 0x8:
+				state.pan = panLMMS(cell.Param)
+				channels[channel].Events = append(channels[channel].Events, tracker.Event{
+					Kind:          tracker.EventSetPan,
+					Tick:          row.Tick,
+					Channel:       channel,
+					Pan:           state.pan,
+					SourcePattern: patternIndex,
+					SourceRow:     row.Row,
+				})
+			}
+		}
+	}
+
+	for channel := range channels {
+		events := channels[channel].Events
+		for i := range events {
+			if events[i].Kind != tracker.EventNoteOn {
+				continue
+			}
+			end := total
+			for j := i + 1; j < len(events); j++ {
+				if events[j].Kind == tracker.EventNoteOn && events[j].Tick >= events[i].Tick {
+					end = events[j].Tick
+					break
+				}
+			}
+			duration := end - events[i].Tick
+			if duration < 1 {
+				duration = 1
+			}
+			events[i].Duration = duration
+		}
+	}
+
+	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].Channel != pairs[j].Channel {
+			return pairs[i].Channel < pairs[j].Channel
+		}
+		if pairs[i].Sample != pairs[j].Sample {
+			return pairs[i].Sample < pairs[j].Sample
+		}
+		return pairs[i].Offset < pairs[j].Offset
+	})
+	return channels, diagnostics, pairs
+}
+
+func makeNoteEvent(project *tracker.Project, state *channelState, sample, period, tick, patternIndex, row int) (tracker.Event, bool, []diag.Diagnostic) {
+	if sample == 0 {
+		sample = state.sample
+	}
+	if sample <= 0 || sample >= len(project.Samples) {
+		return tracker.Event{}, false, []diag.Diagnostic{{
+			Code:     "W_NOTE_WITHOUT_SAMPLE",
+			Severity: diag.Warning,
+			Message:  fmt.Sprintf("note at pattern %d row %d has no sample", patternIndex, row),
+			Context:  diag.Context{Pattern: patternIndex, Row: row, Channel: state.index},
+		}}
+	}
+
+	if period == 0 {
+		period = state.period
+	}
+	if period == 0 {
+		return tracker.Event{}, false, []diag.Diagnostic{{
+			Code:     "W_NOTE_WITHOUT_PERIOD",
+			Severity: diag.Warning,
+			Message:  fmt.Sprintf("note at pattern %d row %d has no period", patternIndex, row),
+			Context:  diag.Context{Pattern: patternIndex, Row: row, Channel: state.index},
+		}}
+	}
+
+	state.sample = sample
+	state.period = period
+	state.noteActive = true
+
+	key, detune, clamped := applyDetune(pitchFromPeriod(period) + state.detuneOffset)
+	var diagnostics []diag.Diagnostic
+	if clamped {
+		diagnostics = append(diagnostics, diag.Diagnostic{
+			Code:     "W_DETUNE_CLAMPED",
+			Severity: diag.Warning,
+			Message:  fmt.Sprintf("note at pattern %d row %d detune clamped", patternIndex, row),
+			Context:  diag.Context{Pattern: patternIndex, Row: row, Channel: state.index},
+		})
+	}
+	state.noteKey = key
+	state.noteDetune = detune
+	state.noteStart = tick
+
+	return tracker.Event{
+		Kind:          tracker.EventNoteOn,
+		Tick:          tick,
+		Channel:       state.index,
+		Sample:        sample,
+		Offset:        0,
+		Period:        period,
+		Key:           key,
+		Detune:        detune,
+		Volume:        float64(state.volume),
+		Pan:           state.pan,
+		SampleVolume:  float64(project.Samples[sample].Volume),
+		SourcePattern: patternIndex,
+		SourceRow:     row,
+	}, true, diagnostics
+}
+
+func appendPair(pairs []tracker.Pair, pair tracker.Pair) []tracker.Pair {
+	for _, existing := range pairs {
+		if existing == pair {
+			return pairs
+		}
+	}
+	return append(pairs, pair)
+}
+
+func hasError(diagnostics []diag.Diagnostic) bool {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == diag.Error {
+			return true
+		}
+	}
+	return false
+}

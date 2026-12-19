@@ -49,5 +49,24 @@ func Build(project *tracker.Project, opts Options) (*tracker.Plan, []diag.Diagno
 	if project == nil {
 		return &tracker.Plan{}, nil
 	}
-	return &tracker.Plan{Project: project}, nil
+
+	played, diagnostics := simulateOrder(project, opts)
+	if hasError(diagnostics) {
+		return &tracker.Plan{Project: project}, diagnostics
+	}
+
+	tempo, tempoDiagnostics := buildTempo(project, played, opts)
+	diagnostics = append(diagnostics, tempoDiagnostics...)
+
+	total := totalTicks(played)
+	channels, eventDiagnostics, pairs := buildEvents(project, played, total, opts)
+	diagnostics = append(diagnostics, eventDiagnostics...)
+
+	return &tracker.Plan{
+		Project:    project,
+		Channels:   channels,
+		Tempo:      tempo,
+		TotalTicks: total,
+		UsedPairs:  pairs,
+	}, diagnostics
 }

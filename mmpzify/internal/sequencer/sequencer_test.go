@@ -12,7 +12,7 @@ func TestBuildPlanModel(t *testing.T) {
 		t.Fatalf("Build(nil) = %v, %v; want empty plan and no diagnostics", empty, diagnostics)
 	}
 
-	project := &tracker.Project{Format: tracker.FormatMOD, Channels: 4, SongLength: 1}
+	project := &tracker.Project{Format: tracker.FormatMOD}
 	plan, diagnostics := Build(project, Options{})
 	if plan == nil {
 		t.Fatal("Build(project) = nil, want plan")
