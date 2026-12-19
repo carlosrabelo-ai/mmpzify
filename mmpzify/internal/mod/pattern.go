@@ -110,6 +110,27 @@ func isEmptyCell(cell tracker.Cell) bool {
 	return cell.Note == 0 && cell.Instrument == 0 && cell.Effect == 0 && cell.Param == 0
 }
 
+func parsePatterns(data []byte, patternCount, channels int) ([]tracker.Pattern, []diag.Diagnostic) {
+	patterns := make([]tracker.Pattern, patternCount)
+	var diagnostics []diag.Diagnostic
+	for p := 0; p < patternCount; p++ {
+		pattern := tracker.Pattern{
+			Rows:  patternRows,
+			Cells: make([]tracker.Cell, patternRows*channels),
+		}
+		for row := 0; row < patternRows; row++ {
+			for ch := 0; ch < channels; ch++ {
+				offset := patternDataOffset + (p*patternRows+row)*channels*cellSize + ch*cellSize
+				cell, cellDiagnostics := decodeCell(data[offset:offset+cellSize], offset)
+				pattern.Cells[row*channels+ch] = cell
+				diagnostics = append(diagnostics, cellDiagnostics...)
+			}
+		}
+		patterns[p] = pattern
+	}
+	return patterns, diagnostics
+}
+
 func badOrder(message string) (int, []diag.Diagnostic, error) {
 	return 0, []diag.Diagnostic{errorDiag("E_BAD_ORDER", message, orderTableOffset)}, fmt.Errorf("%s", message)
 }

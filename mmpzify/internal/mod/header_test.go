@@ -79,8 +79,8 @@ func TestSampleHeaders(t *testing.T) {
 	if sample.Length != 512 {
 		t.Fatalf("length = %d, want 512", sample.Length)
 	}
-	if len(sample.PCM) != 0 {
-		t.Fatalf("PCM length = %d, want 0", len(sample.PCM))
+	if len(sample.PCM) != 512 {
+		t.Fatalf("PCM length = %d, want 512", len(sample.PCM))
 	}
 	if sample.BitDepth != 8 {
 		t.Fatalf("bit depth = %d, want 8", sample.BitDepth)

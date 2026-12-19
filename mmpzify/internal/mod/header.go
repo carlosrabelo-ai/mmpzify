@@ -69,6 +69,14 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		return nil, diagnostics, errors.New(message)
 	}
 
+	rawOrders := data[orderTableOffset : orderTableOffset+128]
+	patternCount, patternDiagnostics, err := computePatternCount(rawOrders, songLength, channels, len(data))
+	if err != nil {
+		diagnostics = append(diagnostics, patternDiagnostics...)
+		return nil, diagnostics, err
+	}
+	diagnostics = append(diagnostics, patternDiagnostics...)
+
 	project := &tracker.Project{
 		Format:     tracker.FormatMOD,
 		SourcePath: source,
@@ -84,7 +92,18 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		project.Orders[i] = int(data[orderTableOffset+i])
 	}
 
+	project.Patterns, patternDiagnostics = parsePatterns(data, patternCount, channels)
+	diagnostics = append(diagnostics, patternDiagnostics...)
 	diagnostics = append(diagnostics, parseSampleHeaders(data, project.Samples)...)
+
+	sampleDiagnostics, err := extractSamples(data, patternCount, channels, project.Samples, opts.Strict)
+	diagnostics = append(diagnostics, sampleDiagnostics...)
+	if err != nil {
+		if opts.Strict {
+			_, diagnostics, _ = promoteWarnings(project, diagnostics)
+		}
+		return nil, diagnostics, err
+	}
 	if opts.Strict {
 		return promoteWarnings(project, diagnostics)
 	}
