@@ -169,7 +169,7 @@ func rowDelay(project *tracker.Project, pattern tracker.Pattern, row int) int {
 
 func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex int, opts Options, loops []loopState) (int, int, bool, bool, []diag.Diagnostic) {
 	var bParam, dParam int
-	bCount, dCount := 0, 0
+	hasB, hasD := false, false
 	for channel := 0; channel < project.Channels; channel++ {
 		index := row*project.Channels + channel
 		if index >= len(pattern.Cells) {
@@ -178,30 +178,19 @@ func rowJump(project *tracker.Project, pattern tracker.Pattern, row, orderIndex 
 		cell := pattern.Cells[index]
 		switch cell.Effect {
 		case 0xB:
-			bCount++
-			if bCount == 1 {
+			if !hasB {
 				bParam = cell.Param
+				hasB = true
 			}
 		case 0xD:
-			dCount++
-			if dCount == 1 {
+			if !hasD {
 				dParam = cell.Param
+				hasD = true
 			}
 		}
 	}
 
 	var diagnostics []diag.Diagnostic
-	if bCount > 1 || dCount > 1 {
-		diagnostics = append(diagnostics, diag.Diagnostic{
-			Code:     "W_MULTIPLE_JUMPS",
-			Severity: diag.Warning,
-			Message:  "multiple Bxx/Dxx effects on one row",
-			Context:  diag.Context{Pattern: orderIndex, Row: row},
-		})
-	}
-
-	hasB := bCount > 0
-	hasD := dCount > 0
 	if !hasB && !hasD {
 		for channel := 0; channel < project.Channels; channel++ {
 			index := row*project.Channels + channel

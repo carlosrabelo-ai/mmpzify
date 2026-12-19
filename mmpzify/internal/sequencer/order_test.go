@@ -48,7 +48,7 @@ func TestPatternBreakBCD(t *testing.T) {
 	}
 }
 
-func TestBreakAndJumpSameRow(t *testing.T) {
+func TestCombinedBAndD(t *testing.T) {
 	project := orderProject([]int{0, 1, 2}, 3, 4)
 	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xB, Param: 2}
 	project.Patterns[0].Cells[1] = tracker.Cell{Effect: 0xD, Param: 0x21}
@@ -86,13 +86,34 @@ func TestOrderSkipMarker(t *testing.T) {
 	}
 }
 
-func TestMultipleJumpsWarning(t *testing.T) {
+func TestMultipleJumpsFirstChannelWins(t *testing.T) {
+	project := orderProject([]int{0, 1, 2}, 3, 4)
+	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xB, Param: 2}
+	project.Patterns[0].Cells[1] = tracker.Cell{Effect: 0xB, Param: 1}
+	project.Patterns[0].Cells[2] = tracker.Cell{Effect: 0xD, Param: 0x11}
+	project.Patterns[0].Cells[3] = tracker.Cell{Effect: 0xD, Param: 0x22}
+	played, diagnostics := simulateOrder(project, Options{})
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", diagnostics)
+	}
+	if played[1].Order != 2 || played[1].Row != 11 {
+		t.Fatalf("row 1 = %+v, want first-channel jump order 2 row 11", played[1])
+	}
+}
+
+func TestNoMultipleJumpsWarning(t *testing.T) {
 	project := orderProject([]int{0, 1}, 2, 4)
 	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xB, Param: 1}
 	project.Patterns[0].Cells[1] = tracker.Cell{Effect: 0xB, Param: 1}
-	_, diagnostics := simulateOrder(project, Options{})
-	if !hasDiagnostic(diagnostics, "W_MULTIPLE_JUMPS") {
-		t.Fatalf("diagnostics = %v, want W_MULTIPLE_JUMPS", diagnostics)
+	played, diagnostics := simulateOrder(project, Options{})
+	if hasDiagnostic(diagnostics, "W_MULTIPLE_JUMPS") {
+		t.Fatalf("diagnostics = %v, must not emit W_MULTIPLE_JUMPS", diagnostics)
+	}
+	if len(played) != 65 {
+		t.Fatalf("played rows = %d, want 65", len(played))
+	}
+	if played[1].Order != 1 || played[1].Row != 0 {
+		t.Fatalf("row 1 = %+v, want order 1 row 0", played[1])
 	}
 }
 
