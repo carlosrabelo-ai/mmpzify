@@ -95,6 +95,52 @@ func TestDetuneOmittedWhenZero(t *testing.T) {
 	}
 }
 
+func TestLinearPointsSchema12(t *testing.T) {
+	plan := detunePlan(tracker.Event{
+		Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1,
+		Key: 57, Volume: 64, SampleVolume: 64, Duration: 96,
+		DetunePoints: []tracker.DetunePoint{
+			{Tick: 0, Value: 0, Prog: 1},
+			{Tick: 12, Value: 0.8, Prog: 1},
+			{Tick: 24, Value: 1.6, Prog: 1},
+		},
+	})
+	text := exportNoteTestXML(t, plan)
+	for _, part := range []string{
+		`<detuning pos="0" len="96" name="Note detuning" prog="1" tens="0" mute="0">`,
+		`<time pos="0" value="0"/>`,
+		`<time pos="12" value="0.8"/>`,
+		`<time pos="24" value="1.6"/>`,
+	} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("XML missing %q\n%s", part, text)
+		}
+	}
+}
+
+func TestDiscretePointsSchema12(t *testing.T) {
+	plan := detunePlan(tracker.Event{
+		Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1,
+		Key: 57, Volume: 64, SampleVolume: 64, Duration: 96,
+		DetunePoints: []tracker.DetunePoint{
+			{Tick: 0, Value: 0, Prog: 0},
+			{Tick: 12, Value: 4, Prog: 0},
+			{Tick: 24, Value: 7, Prog: 0},
+		},
+	})
+	text := exportNoteTestXML(t, plan)
+	for _, part := range []string{
+		`<detuning pos="0" len="96" name="Note detuning" prog="0" tens="0" mute="0">`,
+		`<time pos="0" value="0"/>`,
+		`<time pos="12" value="4"/>`,
+		`<time pos="24" value="7"/>`,
+	} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("XML missing %q\n%s", part, text)
+		}
+	}
+}
+
 func TestDetunePointClampWarning(t *testing.T) {
 	plan := detunePlan(tracker.Event{
 		Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1,

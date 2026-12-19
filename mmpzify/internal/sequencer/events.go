@@ -58,6 +58,12 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				}
 			}
 
+			if cell.Effect == 0xE && cell.Param>>4 == 0x5 {
+				if state.sample > 0 && state.sample < len(project.Samples) {
+					state.detuneOffset = finetuneOffset(cell.Param&0x0F, project.Samples[state.sample].Finetune)
+				}
+			}
+
 			if cell.Note != 0 {
 				notePeriod := cell.Note
 				skipNote := false
