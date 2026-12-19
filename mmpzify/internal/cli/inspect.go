@@ -107,10 +107,14 @@ func newInspectResult(project *tracker.Project) inspectResult {
 }
 
 func printInspect(w io.Writer, path string, project *tracker.Project) {
+	magic := project.Metadata["magic"]
+	if magic == "" {
+		magic = "(none)"
+	}
 	fmt.Fprintf(w, "mmpzify inspect: %s\n", path)
 	fmt.Fprintf(w, "format: %s\n", project.Format)
 	fmt.Fprintf(w, "title: %s\n", project.Title)
-	fmt.Fprintf(w, "magic: %s channels: %d\n", project.Metadata["magic"], project.Channels)
+	fmt.Fprintf(w, "magic: %s channels: %d\n", magic, project.Channels)
 	fmt.Fprintf(w, "song_length: %d restart: %d\n", project.SongLength, project.Restart)
 	fmt.Fprint(w, "orders:")
 	for _, order := range project.Orders {
