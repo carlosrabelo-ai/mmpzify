@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/textcodec"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
 
@@ -72,7 +72,7 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 	project := &tracker.Project{
 		Format:     tracker.FormatMOD,
 		SourcePath: source,
-		Title:      decodeHeaderText(data[0:20]),
+		Title:      textcodec.Decode(data[0:20]),
 		Channels:   channels,
 		SongLength: songLength,
 		Restart:    int(data[restartOffset]),
@@ -128,7 +128,7 @@ func parseSampleHeaders(data []byte, samples []tracker.Sample) []diag.Diagnostic
 
 		samples[i] = tracker.Sample{
 			Index:       i,
-			Name:        decodeHeaderText(header[0:22]),
+			Name:        textcodec.Decode(header[0:22]),
 			Length:      lengthBytes,
 			BitDepth:    8,
 			Channels:    1,
@@ -148,21 +148,6 @@ func maxFileSize(opts Options) int64 {
 		return opts.MaxFileSize
 	}
 	return defaultMaxSize
-}
-
-func decodeHeaderText(data []byte) string {
-	for i, b := range data {
-		if b == 0 {
-			data = data[:i]
-			break
-		}
-	}
-	data = []byte(strings.TrimRight(string(data), " "))
-	out := make([]rune, 0, len(data))
-	for _, b := range data {
-		out = append(out, rune(b))
-	}
-	return string(out)
 }
 
 func errorDiagnostic(code, message string, offset int) diag.Diagnostic {
