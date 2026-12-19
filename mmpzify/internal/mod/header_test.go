@@ -244,14 +244,73 @@ func TestVolumeAndLoopClamp(t *testing.T) {
 			if sample.LoopEnabled != tt.wantEnabled {
 				t.Fatalf("loop enabled = %t, want %t", sample.LoopEnabled, tt.wantEnabled)
 			}
+			if tt.volume > 64 {
+				diagnostic, ok := findDiagnostic(diagnostics, "W_VOLUME_CLAMPED")
+				if !ok {
+					t.Fatalf("diagnostics = %v, want W_VOLUME_CLAMPED", diagnostics)
+				}
+				if diagnostic.Severity != diag.Warning {
+					t.Fatalf("W_VOLUME_CLAMPED severity = %v, want Warning", diagnostic.Severity)
+				}
+			}
 			if !hasDiagnostic(diagnostics, "W_LOOP_CLAMPED") {
 				t.Fatalf("diagnostics = %v, want W_LOOP_CLAMPED", diagnostics)
 			}
-			if tt.volume > 64 && !hasDiagnostic(diagnostics, "W_VOLUME_CLAMPED") {
-				t.Fatalf("diagnostics = %v, want W_VOLUME_CLAMPED", diagnostics)
-			}
 		})
 	}
+}
+
+func TestStrictPromotion(t *testing.T) {
+	t.Run("sample warnings", func(t *testing.T) {
+		project, diagnostics, err := ParseBytes(clampHeader(), "fixture.mod", Options{Strict: true})
+		if err == nil {
+			t.Fatal("ParseBytes() error = nil, want error")
+		}
+		if project != nil {
+			t.Fatalf("project = %v, want nil", project)
+		}
+		for _, code := range []string{"W_VOLUME_CLAMPED", "W_LOOP_CLAMPED"} {
+			diagnostic, ok := findDiagnostic(diagnostics, code)
+			if !ok {
+				t.Fatalf("diagnostics = %v, want %s", diagnostics, code)
+			}
+			if diagnostic.Severity != diag.Error {
+				t.Fatalf("%s severity = %v, want Error", code, diagnostic.Severity)
+			}
+		}
+	})
+
+	t.Run("clean header", func(t *testing.T) {
+		project, diagnostics, err := ParseBytes(testHeader(), "fixture.mod", Options{Strict: true})
+		if err != nil {
+			t.Fatalf("ParseBytes() error = %v, want nil", err)
+		}
+		if project == nil {
+			t.Fatal("project = nil, want non-nil")
+		}
+		if len(diagnostics) != 0 {
+			t.Fatalf("diagnostics = %v, want none", diagnostics)
+		}
+	})
+}
+
+func clampHeader() []byte {
+	data := testHeader()
+	header := data[sampleHeaderBase:]
+	binary.BigEndian.PutUint16(header[0x16:], 2)
+	header[0x19] = 99
+	binary.BigEndian.PutUint16(header[0x1A:], 0)
+	binary.BigEndian.PutUint16(header[0x1C:], 4)
+	return data
+}
+
+func findDiagnostic(diagnostics []diag.Diagnostic, code string) (diag.Diagnostic, bool) {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == code {
+			return diagnostic, true
+		}
+	}
+	return diag.Diagnostic{}, false
 }
 
 func testHeader() []byte {

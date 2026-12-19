@@ -128,8 +128,8 @@ func TestAssumeChannelsLimit(t *testing.T) {
 			if diagnostics[0].Severity != diag.Error {
 				t.Fatalf("diagnostic severity = %v, want Error", diagnostics[0].Severity)
 			}
-			if diagnostics[0].Context.ByteOffset != magicOffset {
-				t.Fatalf("diagnostic offset = %d, want %d", diagnostics[0].Context.ByteOffset, magicOffset)
+			if diagnostics[0].Context.ByteOffset != 0 {
+				t.Fatalf("diagnostic offset = %d, want 0", diagnostics[0].Context.ByteOffset)
 			}
 		})
 	}

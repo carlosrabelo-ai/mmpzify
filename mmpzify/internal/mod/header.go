@@ -85,7 +85,27 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 	}
 
 	diagnostics = append(diagnostics, parseSampleHeaders(data, project.Samples)...)
+	if opts.Strict {
+		return promoteWarnings(project, diagnostics)
+	}
 	return project, diagnostics, nil
+}
+
+func promoteWarnings(project *tracker.Project, diagnostics []diag.Diagnostic) (*tracker.Project, []diag.Diagnostic, error) {
+	var first *diag.Diagnostic
+	for i := range diagnostics {
+		if diagnostics[i].Severity != diag.Warning {
+			continue
+		}
+		diagnostics[i].Severity = diag.Error
+		if first == nil {
+			first = &diagnostics[i]
+		}
+	}
+	if first == nil {
+		return project, diagnostics, nil
+	}
+	return nil, diagnostics, fmt.Errorf("%s: %s", first.Code, first.Message)
 }
 
 func parseSampleHeaders(data []byte, samples []tracker.Sample) []diag.Diagnostic {

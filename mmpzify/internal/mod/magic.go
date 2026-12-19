@@ -14,7 +14,7 @@ const (
 func detectChannels(magic []byte, opts Options) (int, []diag.Diagnostic, error) {
 	if opts.AssumeChannels != 0 {
 		if opts.AssumeChannels < 1 || opts.AssumeChannels > maxChannels {
-			return badChannels(opts.AssumeChannels)
+			return badChannels(opts.AssumeChannels, 0)
 		}
 		return opts.AssumeChannels, nil, nil
 	}
@@ -46,7 +46,7 @@ func channelsFromMagic(magic []byte) (int, []diag.Diagnostic, error) {
 	if channels, ok, invalid := xchnChannels(magic); ok {
 		return channels, nil, nil
 	} else if invalid {
-		return badChannels(channels)
+		return badChannels(channels, magicOffset)
 	}
 
 	return badMagic(magic)
@@ -80,13 +80,13 @@ func printableMagic(magic []byte) bool {
 	return true
 }
 
-func badChannels(channels int) (int, []diag.Diagnostic, error) {
+func badChannels(channels, offset int) (int, []diag.Diagnostic, error) {
 	message := fmt.Sprintf("channel count %d outside 1..%d", channels, maxChannels)
 	return 0, []diag.Diagnostic{{
 		Code:     "E_BAD_CHANNELS",
 		Severity: diag.Error,
 		Message:  message,
-		Context:  diag.Context{ByteOffset: magicOffset},
+		Context:  diag.Context{ByteOffset: offset},
 	}}, fmt.Errorf("%s", message)
 }
 
