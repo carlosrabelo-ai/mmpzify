@@ -21,6 +21,7 @@ type inspectResult struct {
 	SongLength int    `json:"song_length"`
 	Restart    int    `json:"restart"`
 	Orders     []int  `json:"orders"`
+	Patterns   int    `json:"patterns"`
 	Samples    int    `json:"samples"`
 }
 
@@ -100,6 +101,7 @@ func newInspectResult(project *tracker.Project) inspectResult {
 		SongLength: project.SongLength,
 		Restart:    project.Restart,
 		Orders:     project.Orders,
+		Patterns:   len(project.Patterns),
 		Samples:    len(project.Samples) - 1,
 	}
 }
@@ -115,11 +117,12 @@ func printInspect(w io.Writer, path string, project *tracker.Project) {
 		fmt.Fprintf(w, " %d", order)
 	}
 	fmt.Fprintln(w)
+	fmt.Fprintf(w, "patterns: %d\n", len(project.Patterns))
 	fmt.Fprintf(w, "samples: %d\n", len(project.Samples)-1)
 	for i := 1; i < len(project.Samples); i++ {
 		sample := project.Samples[i]
-		fmt.Fprintf(w, "  S%02d name=%q length=%d volume=%d finetune=%d loop=%d+%d\n",
-			i, sample.Name, sample.Length, sample.Volume, sample.Finetune, sample.LoopStart, sample.LoopLength)
+		fmt.Fprintf(w, "  S%02d name=%q length=%d volume=%d finetune=%d loop=%d+%d sha256=%s\n",
+			i, sample.Name, sample.Length, sample.Volume, sample.Finetune, sample.LoopStart, sample.LoopLength, sample.SHA256)
 	}
 }
 

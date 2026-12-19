@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -32,7 +34,7 @@ func writeTempMod(t *testing.T, data []byte) string {
 	return path
 }
 
-func expectedInspect(path string) string {
+func expectedInspect(path, sampleSHA string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "mmpzify inspect: %s\n", path)
 	fmt.Fprintln(&b, "format: mod")
@@ -40,15 +42,20 @@ func expectedInspect(path string) string {
 	fmt.Fprintln(&b, "magic: M.K. channels: 4")
 	fmt.Fprintln(&b, "song_length: 1 restart: 0")
 	fmt.Fprintln(&b, "orders: 0")
+	fmt.Fprintln(&b, "patterns: 1")
 	fmt.Fprintln(&b, "samples: 31")
-	fmt.Fprintln(&b, `  S01 name="bass" length=512 volume=64 finetune=0 loop=0+512`)
+	fmt.Fprintf(&b, "  S01 name=\"bass\" length=512 volume=64 finetune=0 loop=0+512 sha256=%s\n", sampleSHA)
+	const emptySHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	for i := 2; i <= 31; i++ {
-		fmt.Fprintf(&b, "  S%02d name=%q length=0 volume=0 finetune=0 loop=0+0\n", i, "")
+		fmt.Fprintf(&b, "  S%02d name=%q length=0 volume=0 finetune=0 loop=0+0 sha256=%s\n", i, "", emptySHA)
 	}
 	return b.String()
 }
 
 func TestInspectOneSampleFixture(t *testing.T) {
+	data := readFixture(t)
+	sum := sha256.Sum256(data[2108:2620])
+
 	var stdout, stderr bytes.Buffer
 	path := fixturePath()
 	code := runInspect([]string{path}, &stdout, &stderr)
@@ -58,7 +65,7 @@ func TestInspectOneSampleFixture(t *testing.T) {
 	if stderr.Len() != 0 {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
-	if got, want := stdout.String(), expectedInspect(path); got != want {
+	if got, want := stdout.String(), expectedInspect(path, hex.EncodeToString(sum[:])); got != want {
 		t.Fatalf("stdout =\n%s\nwant =\n%s", got, want)
 	}
 }
@@ -72,7 +79,7 @@ func TestInspectJSON(t *testing.T) {
 	if stderr.Len() != 0 {
 		t.Fatalf("stderr = %q, want empty", stderr.String())
 	}
-	const want = `{"ok":true,"format":"mod","title":"One Sample","magic":"M.K.","channels":4,"song_length":1,"restart":0,"orders":[0],"samples":31}` + "\n"
+	const want = `{"ok":true,"format":"mod","title":"One Sample","magic":"M.K.","channels":4,"song_length":1,"restart":0,"orders":[0],"patterns":1,"samples":31}` + "\n"
 	if stdout.String() != want {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 	}
@@ -221,5 +228,39 @@ func TestInspectAssumeChannels(t *testing.T) {
 	const wantStderr = "mmpzify: E_BAD_CHANNELS: channel count 33 outside 1..32\n"
 	if stderr.String() != wantStderr {
 		t.Fatalf("stderr = %q, want %q", stderr.String(), wantStderr)
+	}
+}
+
+func TestInspectTruncatedSampleWarning(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "testdata", "mod", "truncated_sample.mod")
+	var stdout, stderr bytes.Buffer
+	code := runInspect([]string{path}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("runInspect() = %d, want 0; stderr = %q", code, stderr.String())
+	}
+	const wantStderr = "mmpzify: W_SAMPLE_TRUNCATED: sample 1 truncated: got 412 of 512 bytes\n"
+	if stderr.String() != wantStderr {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), wantStderr)
+	}
+	if !strings.Contains(stdout.String(), "patterns: 1\n") {
+		t.Fatalf("stdout = %q, want patterns line", stdout.String())
+	}
+}
+
+func TestInspectTruncatedPatternsExitCode(t *testing.T) {
+	data := readFixture(t)
+	data[0x3B8] = 1
+	path := writeTempMod(t, data)
+
+	var stdout, stderr bytes.Buffer
+	code := runInspect([]string{path}, &stdout, &stderr)
+	if code != 4 {
+		t.Fatalf("runInspect() = %d, want 4", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "E_TRUNCATED_PATTERNS") {
+		t.Fatalf("stderr = %q, want E_TRUNCATED_PATTERNS", stderr.String())
 	}
 }
