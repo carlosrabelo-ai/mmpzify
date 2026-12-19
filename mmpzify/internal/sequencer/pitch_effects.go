@@ -35,7 +35,7 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 		}
 		state.period = period
 		return points, nil
-	case 0x3:
+	case 0x3, 0x5:
 		effective := effectParam(state, effect, param)
 		target := toneTarget(cellPeriod, state)
 		if target == 0 || effective == 0 {
@@ -50,8 +50,8 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 		}
 		state.period = period
 		return points, nil
-	case 0x4:
-		effective := effectParam(state, 0x4, param)
+	case 0x4, 0x6:
+		effective := effectParam(state, effect, param)
 		if effective == 0 {
 			return nil, nil
 		}
