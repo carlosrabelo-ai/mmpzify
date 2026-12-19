@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
+	"github.com/carlosrabelo/mmpzify/mmpzify/internal/sequencer"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
 
@@ -253,6 +254,89 @@ func TestMissingTrackError(t *testing.T) {
 	if !errors.Is(err, ErrTrackMissing) {
 		t.Fatalf("Export() error = %v, want ErrTrackMissing", err)
 	}
+}
+
+func TestNoteGoesToPairTrack(t *testing.T) {
+	samples := make([]tracker.Sample, 3)
+	samples[1] = tracker.Sample{
+		Index: 1, Length: 1, PCM: []byte{0}, BitDepth: 8, Channels: 1, Rate: 8287, Volume: 64,
+	}
+	samples[2] = tracker.Sample{
+		Index: 2, Length: 1, PCM: []byte{1}, BitDepth: 8, Channels: 1, Rate: 8287, Volume: 64,
+	}
+	plan := &tracker.Plan{
+		Project: &tracker.Project{Channels: 1, Samples: samples},
+		UsedPairs: []tracker.Pair{
+			{Channel: 0, Sample: 1},
+			{Channel: 0, Sample: 2},
+		},
+		Channels: []tracker.ChannelPlan{{
+			Index: 0,
+			Events: []tracker.Event{
+				{Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1, Key: 57, Volume: 64, SampleVolume: 64, Duration: 12},
+				{Kind: tracker.EventNoteOn, Tick: 24, Channel: 0, Sample: 2, Key: 59, Volume: 64, SampleVolume: 64, Duration: 12},
+			},
+		}},
+		TotalTicks: 192,
+	}
+	text := exportNoteTestXML(t, plan)
+	project := parseNoteProject(t, text)
+	tracks := project.Song.TrackContainer.Tracks
+	if len(tracks) != 2 {
+		t.Fatalf("tracks = %d, want 2 pair tracks\n%s", len(tracks), text)
+	}
+	if tracks[0].Name != "Channel 1 · S01" || tracks[1].Name != "Channel 1 · S02" {
+		t.Fatalf("track names = %q/%q, want Channel 1 · S01/S02", tracks[0].Name, tracks[1].Name)
+	}
+	if len(tracks[0].Pattern.Notes) != 1 || tracks[0].Pattern.Notes[0].Key != 57 {
+		t.Fatalf("S01 notes = %+v, want single key 57", tracks[0].Pattern.Notes)
+	}
+	if len(tracks[1].Pattern.Notes) != 1 || tracks[1].Pattern.Notes[0].Key != 59 || tracks[1].Pattern.Notes[0].Pos != 24 {
+		t.Fatalf("S02 notes = %+v, want single key 59 at pos 24", tracks[1].Pattern.Notes)
+	}
+}
+
+func TestMonophonicCut(t *testing.T) {
+	project := &tracker.Project{
+		Format:     tracker.FormatMOD,
+		Channels:   1,
+		SongLength: 1,
+		Orders:     []int{0},
+		Patterns: []tracker.Pattern{{
+			Rows:  64,
+			Cells: make([]tracker.Cell, 64),
+		}},
+		Samples: make([]tracker.Sample, 2),
+	}
+	project.Samples[1] = tracker.Sample{
+		Index: 1, Length: 1, PCM: []byte{0}, BitDepth: 8, Channels: 1, Rate: 8287, Volume: 64,
+	}
+	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
+	project.Patterns[0].Cells[4] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, diagnostics := sequencer.Build(project, sequencer.Options{})
+	if hasFatalDiagnostic(diagnostics) {
+		t.Fatalf("Build() diagnostics = %v, want no error", diagnostics)
+	}
+	text := exportNoteTestXML(t, plan)
+	notes := parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes
+	if len(notes) != 2 {
+		t.Fatalf("notes = %d, want 2\n%s", len(notes), text)
+	}
+	if notes[0].Pos+notes[0].Len > notes[1].Pos {
+		t.Fatalf("notes overlap: %+v %+v", notes[0], notes[1])
+	}
+	if notes[0].Pos != 0 || notes[0].Len != 48 || notes[1].Pos != 48 {
+		t.Fatalf("notes = %+v, want pos 0 len 48 and pos 48", notes)
+	}
+}
+
+func hasFatalDiagnostic(diagnostics []diag.Diagnostic) bool {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == diag.Error {
+			return true
+		}
+	}
+	return false
 }
 
 func TestSharedInstrumentDedup(t *testing.T) {
