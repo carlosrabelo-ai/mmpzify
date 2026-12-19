@@ -50,6 +50,17 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 		}
 		state.period = period
 		return points, nil
+	case 0x4:
+		effective := effectParam(state, 0x4, param)
+		if effective == 0 {
+			return nil, nil
+		}
+		points := make([]pitchTick, 0, speed)
+		points = append(points, pitchTick{Tick: 0, Period: state.period})
+		for tick := 1; tick < speed; tick++ {
+			points = append(points, pitchTick{Tick: tick, Period: vibratoTick(state, effective>>4, effective&0x0F, tick)})
+		}
+		return points, nil
 	case 0xE:
 		sub := param >> 4
 		if sub == 1 || sub == 2 {
