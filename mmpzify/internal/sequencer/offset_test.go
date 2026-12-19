@@ -121,6 +121,63 @@ func TestVariantLimit(t *testing.T) {
 	}
 }
 
+func TestVariantDedup(t *testing.T) {
+	builder := newVariantBuilder(1)
+	sample := loopSample()
+	if ok, limited := builder.add(0, 1, 256, sample); !ok || limited {
+		t.Fatalf("first add = %v,%v, want true,false", ok, limited)
+	}
+	if ok, limited := builder.add(0, 1, 256, sample); !ok || limited {
+		t.Fatalf("duplicate add = %v,%v, want true,false", ok, limited)
+	}
+	if ok, limited := builder.add(1, 1, 256, sample); !ok || limited {
+		t.Fatalf("same pair other channel = %v,%v, want true,false shared pair count", ok, limited)
+	}
+	if ok, limited := builder.add(0, 1, 512, sample); ok || !limited {
+		t.Fatalf("new pair over limit = %v,%v, want false,true", ok, limited)
+	}
+	variants := builder.build()
+	if len(variants) != 2 {
+		t.Fatalf("variants = %+v, want two channel variants sharing pair", variants)
+	}
+	if variants[0].Channel != 0 || variants[0].Offset != 256 || variants[1].Channel != 1 || variants[1].Offset != 256 {
+		t.Fatalf("variants order = %+v, want sorted channel order at offset 256", variants)
+	}
+}
+
+func TestVariantDefaultLimit(t *testing.T) {
+	builder := newVariantBuilder(0)
+	sample := loopSample()
+	for offset := 1; offset <= 64; offset++ {
+		if ok, limited := builder.add(0, 1, offset, sample); !ok || limited {
+			t.Fatalf("add offset %d = %v,%v, want true,false", offset, ok, limited)
+		}
+	}
+	if ok, limited := builder.add(0, 1, 65, sample); ok || !limited {
+		t.Fatalf("65th variant = %v,%v, want false,true default limit 64", ok, limited)
+	}
+}
+
+func TestVariantDedupAcrossRows(t *testing.T) {
+	project := eventProject()
+	project.Samples[1].PCM = make([]byte, 1024)
+	project.Samples[1].Length = 1024
+	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0x9, Param: 0x01}
+	project.Patterns[0].Cells[4] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0x9, Param: 0x01}
+
+	plan, diagnostics := Build(project, Options{MaxSampleVariants: 1})
+	if hasDiagnostic(diagnostics, "W_SAMPLE_VARIANT_LIMIT") {
+		t.Fatalf("diagnostics = %v, want no limit warning for repeated pair", diagnostics)
+	}
+	if len(plan.Variants) != 1 {
+		t.Fatalf("variants = %d, want 1 deduplicated pair", len(plan.Variants))
+	}
+	events := plan.Channels[0].Events
+	if len(events) != 2 || events[0].Offset != 256 || events[1].Offset != 256 {
+		t.Fatalf("events = %+v, want both notes at offset 256", events)
+	}
+}
+
 func TestVariantOffsetRecordedInEventAndPair(t *testing.T) {
 	project := eventProject()
 	project.Samples[1].PCM = make([]byte, 1024)
