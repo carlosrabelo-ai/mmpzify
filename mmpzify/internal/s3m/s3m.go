@@ -24,6 +24,7 @@ const (
 	maxPatterns       = 1024
 	defaultMaxSize    = 64 << 20
 	channelSettingsAt = 0x40
+	patternRows       = 64
 )
 
 // Options controls S3M parsing.
@@ -115,7 +116,7 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		return nil, []diag.Diagnostic{errorDiagnostic("E_TRUNCATED_S3M", message, len(data))}, errors.New(message)
 	}
 
-	channels, channelDiagnostics, err := selectChannels(data[channelSettingsAt : channelSettingsAt+32])
+	channelMap, channels, channelDiagnostics, err := selectChannels(data[channelSettingsAt : channelSettingsAt+32])
 	if err != nil {
 		return nil, channelDiagnostics, err
 	}
@@ -180,6 +181,16 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		}
 		return nil, diagnostics, instrumentErr
 	}
+	patternDiagnostics, patternErr := parsePatterns(
+		data, patternPtrOffset, patternCount, instrumentCount, channelMap, project.Patterns, channels,
+	)
+	diagnostics = append(diagnostics, patternDiagnostics...)
+	if patternErr != nil {
+		if opts.Strict {
+			_, _ = promoteWarnings(nil, diagnostics)
+		}
+		return nil, diagnostics, patternErr
+	}
 	if opts.Strict {
 		promoted, promotionErr := promoteWarnings(project, diagnostics)
 		return promoted, diagnostics, promotionErr
@@ -187,12 +198,17 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 	return project, diagnostics, nil
 }
 
-func selectChannels(settings []byte) (int, []diag.Diagnostic, error) {
+func selectChannels(settings []byte) ([32]int, int, []diag.Diagnostic, error) {
+	var channelMap [32]int
+	for i := range channelMap {
+		channelMap[i] = -1
+	}
 	active := 0
 	var diagnostics []diag.Diagnostic
 	for i, setting := range settings {
 		switch {
 		case setting <= 15:
+			channelMap[i] = active
 			active++
 		case setting <= 127:
 			message := fmt.Sprintf("unsupported S3M channel setting %d at channel %d", setting, i)
@@ -207,9 +223,9 @@ func selectChannels(settings []byte) (int, []diag.Diagnostic, error) {
 	if active == 0 {
 		message := "S3M header has no active PCM channels"
 		diagnostics = append(diagnostics, errorDiagnostic("E_BAD_S3M_HEADER", message, channelSettingsAt))
-		return 0, diagnostics, errors.New(message)
+		return channelMap, 0, diagnostics, errors.New(message)
 	}
-	return active, diagnostics, nil
+	return channelMap, active, diagnostics, nil
 }
 
 func promoteWarnings(project *tracker.Project, diagnostics []diag.Diagnostic) (*tracker.Project, error) {
