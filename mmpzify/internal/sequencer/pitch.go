@@ -13,6 +13,10 @@ func pitchFromPeriod(period int) float64 {
 	return float64(tracker.KeyOffset) + 12*math.Log2(float64(tracker.ReferencePeriod)/float64(period))
 }
 
+func keyFromPeriod(period int) (int, float64, bool) {
+	return applyDetune(pitchFromPeriod(period))
+}
+
 func applyDetune(raw float64) (int, float64, bool) {
 	key := int(math.Round(raw))
 	if key < 0 {

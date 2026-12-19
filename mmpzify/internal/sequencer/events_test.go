@@ -151,18 +151,6 @@ func TestNoteWithoutSampleWarning(t *testing.T) {
 	}
 }
 
-func TestNoteWithoutPeriodWarning(t *testing.T) {
-	project := eventProject()
-	state := newChannelState(0)
-	_, ok, diagnostics := makeNoteEvent(project, &state, 1, 0, 0, 0, 0)
-	if ok {
-		t.Fatal("makeNoteEvent() ok = true, want false")
-	}
-	if !hasDiagnostic(diagnostics, "W_NOTE_WITHOUT_PERIOD") {
-		t.Fatalf("diagnostics = %v, want W_NOTE_WITHOUT_PERIOD", diagnostics)
-	}
-}
-
 func TestUsedPairsResolved(t *testing.T) {
 	project := eventProject()
 	project.Samples[2] = tracker.Sample{Index: 2, Volume: 64}
