@@ -288,11 +288,13 @@ func TestNoteGoesToPairTrack(t *testing.T) {
 	if tracks[0].Name != "Channel 1 · S01" || tracks[1].Name != "Channel 1 · S02" {
 		t.Fatalf("track names = %q/%q, want Channel 1 · S01/S02", tracks[0].Name, tracks[1].Name)
 	}
-	if len(tracks[0].Pattern.Notes) != 1 || tracks[0].Pattern.Notes[0].Key != 57 {
-		t.Fatalf("S01 notes = %+v, want single key 57", tracks[0].Pattern.Notes)
+	firstNotes := soundingNotes(tracks[0].Pattern.Notes)
+	secondNotes := soundingNotes(tracks[1].Pattern.Notes)
+	if len(firstNotes) != 1 || firstNotes[0].Key != 57 {
+		t.Fatalf("S01 notes = %+v, want single key 57", firstNotes)
 	}
-	if len(tracks[1].Pattern.Notes) != 1 || tracks[1].Pattern.Notes[0].Key != 59 || tracks[1].Pattern.Notes[0].Pos != 24 {
-		t.Fatalf("S02 notes = %+v, want single key 59 at pos 24", tracks[1].Pattern.Notes)
+	if len(secondNotes) != 1 || secondNotes[0].Key != 59 || secondNotes[0].Pos != 24 {
+		t.Fatalf("S02 notes = %+v, want single key 59 at pos 24", secondNotes)
 	}
 }
 
@@ -318,7 +320,7 @@ func TestMonophonicCut(t *testing.T) {
 		t.Fatalf("Build() diagnostics = %v, want no error", diagnostics)
 	}
 	text := exportNoteTestXML(t, plan)
-	notes := parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes
+	notes := soundingNotes(parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes)
 	if len(notes) != 2 {
 		t.Fatalf("notes = %d, want 2\n%s", len(notes), text)
 	}

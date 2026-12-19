@@ -74,13 +74,23 @@ func parseNoteProject(t *testing.T, text string) projectXML {
 	return project
 }
 
+func soundingNotes(notes []noteXML) []noteXML {
+	out := make([]noteXML, 0, len(notes))
+	for _, note := range notes {
+		if note.Vol > 0 {
+			out = append(out, note)
+		}
+	}
+	return out
+}
+
 func TestSchema12NoteAttributes(t *testing.T) {
 	plan := noteTestPlan(64,
 		tracker.Event{Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1, Key: 57, Volume: 64, SampleVolume: 64, Duration: 12},
 		tracker.Event{Kind: tracker.EventNoteOn, Tick: 24, Channel: 0, Sample: 1, Key: 59, Volume: 64, SampleVolume: 64, Duration: 12},
 	)
 	text := exportNoteTestXML(t, plan)
-	notes := parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes
+	notes := soundingNotes(parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes)
 	if len(notes) != 2 {
 		t.Fatalf("notes = %d, want 2\n%s", len(notes), text)
 	}
@@ -110,7 +120,7 @@ func TestNoteOrdering(t *testing.T) {
 		tracker.Event{Kind: tracker.EventNoteOn, Tick: 0, Channel: 0, Sample: 1, Key: 58, Volume: 32, SampleVolume: 64, Duration: 12},
 	)
 	text := exportNoteTestXML(t, plan)
-	notes := parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes
+	notes := soundingNotes(parseNoteProject(t, text).Song.TrackContainer.Tracks[0].Pattern.Notes)
 	if len(notes) != 3 {
 		t.Fatalf("notes = %d, want 3\n%s", len(notes), text)
 	}

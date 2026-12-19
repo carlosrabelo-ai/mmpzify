@@ -308,13 +308,43 @@ func writeInstrumentTrack(writer *Writer, plan *tracker.Plan, opts ExportOptions
 			return err
 		}
 	}
-	for _, event := range trackNotes(plan, track) {
+	notes := trackNotes(plan, track)
+	for _, event := range notes {
 		if err := writeNoteElement(writer, plan, event); err != nil {
 			return err
 		}
 	}
+	if len(notes) > 0 && plan != nil {
+		last := notes[len(notes)-1]
+		if last.Tick+noteDuration(last) < plan.TotalTicks {
+			if err := writeSilentNote(writer, plan.TotalTicks-1); err != nil {
+				return err
+			}
+		}
+	}
 	if err := writer.CloseTag(); err != nil {
 		return err
+	}
+	return writer.CloseTag()
+}
+
+func writeSilentNote(writer *Writer, pos int) error {
+	if err := writer.OpenTag("note"); err != nil {
+		return err
+	}
+	for _, attr := range []struct {
+		name  string
+		value int
+	}{
+		{"key", 0},
+		{"vol", 0},
+		{"pan", 0},
+		{"len", 1},
+		{"pos", pos},
+	} {
+		if err := writer.AttrInt(attr.name, attr.value); err != nil {
+			return err
+		}
 	}
 	return writer.CloseTag()
 }
