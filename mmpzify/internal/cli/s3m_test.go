@@ -62,6 +62,31 @@ func TestInspectS3MJSON(t *testing.T) {
 	}
 }
 
+func TestPlanS3MFixture(t *testing.T) {
+	path := s3mFixturePath()
+	var stdout, stderr bytes.Buffer
+	code := runPlan([]string{path}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("runPlan() = %d, want 0; stderr = %q", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %q, want empty", stderr.String())
+	}
+	want := "mmpzify plan: " + path + "\n" +
+		"format: s3m\n" +
+		"rows: 64 ticks: 768 bars: 4\n" +
+		"tempo:\n" +
+		"  tick 0 bpm 125 speed 6 bpm_lmms 125.0\n" +
+		"channels:\n" +
+		"  CH1 events 2 notes 1\n" +
+		"    tick 0 SET_VOLUME value=32\n" +
+		"    tick 0 NOTE_ON sample=1 period=428 duration=768\n" +
+		"  CH2 events 0 notes 0\n"
+	if stdout.String() != want {
+		t.Fatalf("stdout =\n%s\nwant =\n%s", stdout.String(), want)
+	}
+}
+
 func TestInspectS3MMisnamedMod(t *testing.T) {
 	data, err := os.ReadFile(s3mFixturePath())
 	if err != nil {

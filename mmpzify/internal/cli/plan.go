@@ -103,7 +103,7 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	project, diagnostics, err := mod.ParseFile(path, parseOptions)
+	project, diagnostics, err := parseModuleFile(path, parseOptions)
 	if err != nil {
 		printDiagnostics(stderr, diagnostics)
 		if len(diagnostics) == 0 {
