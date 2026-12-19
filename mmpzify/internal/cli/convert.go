@@ -175,6 +175,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 
 	plan, buildDiagnostics := sequencer.Build(project, seqOptions)
 	diagnostics = append(diagnostics, buildDiagnostics...)
+	diagnostics = append(diagnostics, lmms.ExportDiagnostics(plan)...)
 	if strict {
 		promoteStrictWarnings(diagnostics)
 	}

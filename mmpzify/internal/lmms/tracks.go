@@ -258,10 +258,7 @@ func sampleVariant(plan *tracker.Plan, pair tracker.Pair) *tracker.Sample {
 
 // ExportDiagnostics returns empty-sample track and note warnings for a plan.
 func ExportDiagnostics(plan *tracker.Plan) []diag.Diagnostic {
-	_, diagnostics := buildInstruments(plan)
-	_, trackDiagnostics := buildTracks(plan)
-	diagnostics = append(diagnostics, trackDiagnostics...)
-	tracks, _ := buildTracks(plan)
+	tracks, diagnostics := buildTracks(plan)
 	noteDiagnostics, _ := validateNoteTracks(plan, tracks)
 	return append(diagnostics, noteDiagnostics...)
 }
