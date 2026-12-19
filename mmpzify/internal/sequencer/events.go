@@ -68,6 +68,20 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				}
 			}
 
+			if cell.Effect == 0 && cell.Param != 0 && state.noteActive && state.period > 0 && noteIndexes[channel] >= 0 {
+				event := &channels[channel].Events[noteIndexes[channel]]
+				speed := row.Speed
+				if speed <= 0 {
+					speed = defaultSpeed
+				}
+				rowTicks := row.Ticks
+				if rowTicks <= 0 {
+					rowTicks = ticksPerRow
+				}
+				points := arpeggioDetunes(event.Detune, cell.Param>>4, cell.Param&0x0F, speed)
+				applyDetunePoints(event, points, row.Tick, rowTicks, speed)
+			}
+
 			switch cell.Effect {
 			case 0xC:
 				volume := cell.Param
