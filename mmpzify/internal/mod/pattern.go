@@ -19,9 +19,13 @@ func computePatternCount(orders []byte, songLength, channels, dataLen int) (int,
 }
 
 func computePatternCountAt(orders []byte, songLength, channels, dataLen, patternDataOffset int) (int, []diag.Diagnostic, error) {
+	return computePatternCountAtOffsets(orders, songLength, channels, dataLen, patternDataOffset, orderTableOffset)
+}
+
+func computePatternCountAtOffsets(orders []byte, songLength, channels, dataLen, patternDataOffset, tableOffset int) (int, []diag.Diagnostic, error) {
 	all := patternCount(orders)
 	if all == 0 || all > maxPatterns {
-		return badOrder(fmt.Sprintf("pattern count %d outside 1..%d", all, maxPatterns))
+		return badOrderAt(fmt.Sprintf("pattern count %d outside 1..%d", all, maxPatterns), tableOffset)
 	}
 
 	playedOrders := orders
@@ -47,7 +51,7 @@ func computePatternCountAt(orders []byte, songLength, channels, dataLen, pattern
 	}
 	if played == 0 || played > maxPatterns {
 		message := fmt.Sprintf("played pattern count %d outside 1..%d", played, maxPatterns)
-		return 0, []diag.Diagnostic{fallback, errorDiag("E_BAD_ORDER", message, orderTableOffset)}, fmt.Errorf("%s", message)
+		return 0, []diag.Diagnostic{fallback, errorDiag("E_BAD_ORDER", message, tableOffset)}, fmt.Errorf("%s", message)
 	}
 	if played*patternSize <= available {
 		return played, []diag.Diagnostic{fallback}, nil
@@ -77,6 +81,10 @@ func patternCount(orders []byte) int {
 }
 
 func decodeCell(cell []byte, offset int) (tracker.Cell, []diag.Diagnostic) {
+	return decodeCellWithMax(cell, offset, maxSampleNum)
+}
+
+func decodeCellWithMax(cell []byte, offset, maxSample int) (tracker.Cell, []diag.Diagnostic) {
 	if len(cell) < cellSize {
 		return tracker.Cell{}, nil
 	}
@@ -88,11 +96,11 @@ func decodeCell(cell []byte, offset int) (tracker.Cell, []diag.Diagnostic) {
 	param := int(b3)
 
 	var diagnostics []diag.Diagnostic
-	if sampleNumber > maxSampleNum {
+	if sampleNumber > maxSample {
 		diagnostics = append(diagnostics, diag.Diagnostic{
 			Code:     "W_BAD_SAMPLE_INDEX",
 			Severity: diag.Warning,
-			Message:  fmt.Sprintf("sample index %d exceeds %d", sampleNumber, maxSampleNum),
+			Message:  fmt.Sprintf("sample index %d exceeds %d", sampleNumber, maxSample),
 			Context:  diag.Context{ByteOffset: offset, Sample: sampleNumber},
 		})
 		sampleNumber = 0
@@ -111,6 +119,10 @@ func isEmptyCell(cell tracker.Cell) bool {
 }
 
 func parsePatterns(data []byte, patternCount, channels int) ([]tracker.Pattern, []diag.Diagnostic) {
+	return parsePatternsAt(data, patternCount, channels, patternDataOffset, maxSampleNum)
+}
+
+func parsePatternsAt(data []byte, patternCount, channels, patternOffset, maxSample int) ([]tracker.Pattern, []diag.Diagnostic) {
 	patterns := make([]tracker.Pattern, patternCount)
 	var diagnostics []diag.Diagnostic
 	for p := 0; p < patternCount; p++ {
@@ -120,8 +132,8 @@ func parsePatterns(data []byte, patternCount, channels int) ([]tracker.Pattern, 
 		}
 		for row := 0; row < patternRows; row++ {
 			for ch := 0; ch < channels; ch++ {
-				offset := patternDataOffset + (p*patternRows+row)*channels*cellSize + ch*cellSize
-				cell, cellDiagnostics := decodeCell(data[offset:offset+cellSize], offset)
+				offset := patternOffset + (p*patternRows+row)*channels*cellSize + ch*cellSize
+				cell, cellDiagnostics := decodeCellWithMax(data[offset:offset+cellSize], offset, maxSample)
 				pattern.Cells[row*channels+ch] = cell
 				diagnostics = append(diagnostics, cellDiagnostics...)
 			}
@@ -132,7 +144,11 @@ func parsePatterns(data []byte, patternCount, channels int) ([]tracker.Pattern, 
 }
 
 func badOrder(message string) (int, []diag.Diagnostic, error) {
-	return 0, []diag.Diagnostic{errorDiag("E_BAD_ORDER", message, orderTableOffset)}, fmt.Errorf("%s", message)
+	return badOrderAt(message, orderTableOffset)
+}
+
+func badOrderAt(message string, offset int) (int, []diag.Diagnostic, error) {
+	return 0, []diag.Diagnostic{errorDiag("E_BAD_ORDER", message, offset)}, fmt.Errorf("%s", message)
 }
 
 func errorDiag(code, message string, offset int) diag.Diagnostic {
