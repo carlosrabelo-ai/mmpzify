@@ -78,3 +78,18 @@ Examples:
 		}
 	}
 }
+
+func TestUnknownArgument(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--unknown"}, &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("run(--unknown) = %d, want 2", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty", stdout.String())
+	}
+	const wantStderr = "mmpzify: unknown argument: --unknown\n"
+	if stderr.String() != wantStderr {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), wantStderr)
+	}
+}

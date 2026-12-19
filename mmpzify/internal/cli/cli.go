@@ -61,5 +61,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, HelpText())
 		return 0
 	}
-	return 0
+	fmt.Fprintf(stderr, "mmpzify: unknown argument: %s\n", args[0])
+	return 2
 }
