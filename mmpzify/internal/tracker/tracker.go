@@ -4,6 +4,7 @@ package tracker
 type Format string
 
 const FormatMOD Format = "mod"
+const FormatS3M Format = "s3m"
 
 const (
 	ReferenceRate   = 8287.14

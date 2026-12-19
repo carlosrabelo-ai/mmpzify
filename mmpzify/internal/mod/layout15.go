@@ -86,6 +86,15 @@ func isSupported31Magic(magic []byte) bool {
 	return err == nil
 }
 
+// Has31SampleMagic reports whether data has a supported 31-sample magic or FLT8 at its MOD magic offset.
+func Has31SampleMagic(data []byte) bool {
+	if len(data) < patternDataOffset {
+		return false
+	}
+	magic := data[magicOffset:patternDataOffset]
+	return isSupported31Magic(magic) || string(magic) == "FLT8"
+}
+
 func detects15Sample(data []byte) bool {
 	if len(data) < fifteenHeaderSize {
 		return false
