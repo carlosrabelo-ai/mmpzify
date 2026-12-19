@@ -50,7 +50,7 @@ Limitações:
 - O suporte a SoundTracker de 15 samples cobre somente o layout de 4 canais; outras contagens de canais nesse formato não são suportadas (`--assume-channels` continua sendo uma sobreposição da CLI).
 - MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM, S3M e IT não são suportados.
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
-- Um arquivo de entrada por `convert`; conversão em lote e de diretórios não são suportadas.
+- O `convert` aceita um ou mais arquivos de entrada posicionais (por exemplo, um glob expandido pelo shell), mas varredura de diretórios, travessia recursiva, modo batch com diretório de saída, jobs paralelos, watch mode e dry-run não são suportados.
 - Efeitos não suportados e valores fora de faixa são reportados como diagnósticos.
 
 ## Uso da CLI
@@ -65,18 +65,24 @@ Limitações:
 ./bin/mmpzify inspect testdata/mod/fifteen_sample.mod
 ./bin/mmpzify plan testdata/mod/fifteen_sample.mod
 ./bin/mmpzify convert testdata/mod/fifteen_sample.mod --output build/fifteen.mmp
+./bin/mmpzify convert ~/mod/*.mod --overwrite
 ```
 
 - Regra de saída padrão: `<input stem>.mmp` ao lado do arquivo de entrada.
 - Diretório padrão de samples: `<output stem>.samples`.
+- O `convert` aceita um ou mais arquivos de entrada e os processa na ordem dos argumentos; globs do shell, como `~/mod/*.mod`, são expandidos pelo shell antes do `mmpzify` executar.
+- Com múltiplos inputs, cada input usa sua própria saída padrão e seu próprio diretório de samples. `--sample-dir` se aplica a todos os inputs, e `--overwrite` se aplica por input.
+- `--output`/`-o` é válido somente com um único input; com múltiplos inputs falha com `mmpzify: --output requires a single input` e exit `2`.
+- Uma falha por input não interrompe os inputs restantes; o processo termina com o código do primeiro input que falhou. Erros de uso retornam exit `2` antes de gravar qualquer arquivo.
+- A saída humana imprime um bloco de resumo de quatro linhas por input convertido com sucesso; `--json` imprime um objeto JSON por input convertido com sucesso, um por linha.
 - `./bin/mmpzify --version` imprime `mmpzify 0.1.0`, e `./bin/mmpzify --help` imprime uso e flags.
 
 Flags:
 
 | Flag | Padrão | Significado |
 | --- | --- | --- |
-| `--output`, `-o <path>` | `<input stem>.mmp` ao lado da entrada | Caminho de saída `.mmp` |
-| `--sample-dir <dir>` | `<output stem>.samples` | Diretório de WAVs externos |
+| `--output`, `-o <path>` | `<input stem>.mmp` ao lado da entrada | Caminho de saída `.mmp` (somente um input) |
+| `--sample-dir <dir>` | `<output stem>.samples` | Diretório compartilhado de WAVs externos para todos os inputs |
 | `--wav-rate <hz>` | `0` | Sobrescreve a taxa de amostragem do WAV (`0` usa a taxa do sample) |
 | `--interp 0\|1\|2` | `1` | Modo de interpolação do AFP |
 | `--assume-channels N` | `0` | Sobrescreve a contagem de canais do MOD (`1..32`) |
