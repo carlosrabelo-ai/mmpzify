@@ -227,6 +227,32 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						}
 					}
 				}
+				if sub == 0x9 && noteIndexes[channel] >= 0 {
+					every := cell.Param & 0x0F
+					if every >= speed {
+						diagnostics = append(diagnostics, diag.Diagnostic{
+							Code:     "W_RETRIGGER_OUT_OF_ROW",
+							Severity: diag.Warning,
+							Message:  fmt.Sprintf("retrigger every %d ticks exceeds speed %d", every, speed),
+							Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
+						})
+					} else if every > 0 {
+						base := channels[channel].Events[noteIndexes[channel]]
+						for tick := every; tick < speed; tick += every {
+							retrigger := base
+							retrigger.Tick = row.Tick + tick*rowTicks/speed
+							retrigger.Duration = 0
+							retrigger.Cut = false
+							retrigger.CutTick = 0
+							retrigger.DetunePoints = nil
+							retrigger.Volume = float64(state.volume)
+							retrigger.SourcePattern = patternIndex
+							retrigger.SourceRow = row.Row
+							channels[channel].Events = append(channels[channel].Events, retrigger)
+							noteIndexes[channel] = len(channels[channel].Events) - 1
+						}
+					}
+				}
 			case 0x8:
 				channels[channel].Events = append(channels[channel].Events, tracker.Event{
 					Kind:          tracker.EventSetPan,
