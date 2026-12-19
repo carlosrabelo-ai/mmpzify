@@ -17,7 +17,7 @@ func volumeSlide(volume, param int) (int, bool) {
 	case x == 0 && y == 0:
 		return volume, false
 	case x > 0 && y > 0:
-		return volume, true
+		return clampVolume(volume + x - y), false
 	case x > 0:
 		return clampVolume(volume + x), false
 	default:

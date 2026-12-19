@@ -223,18 +223,9 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 				if noteIndexes[channel] >= 0 {
 					automation.amp(&channels[channel].Events[noteIndexes[channel]], row.Tick, volume, 0)
 				}
-			case 0xA:
+			case 0xA, 0x5, 0x6:
 				if noteIndexes[channel] >= 0 && cell.Param != 0 {
 					event := &channels[channel].Events[noteIndexes[channel]]
-					if cell.Param>>4 > 0 && cell.Param&0x0F > 0 {
-						diagnostics = append(diagnostics, diag.Diagnostic{
-							Code:     "W_EFFECT_AMBIGUOUS",
-							Severity: diag.Warning,
-							Message:  fmt.Sprintf("ambiguous volume slide %02X", cell.Param),
-							Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel},
-						})
-						break
-					}
 					automation.amp(event, row.Tick, state.volume, 1)
 					for tick := 1; tick < speed; tick++ {
 						state.volume, _ = volumeSlide(state.volume, cell.Param)

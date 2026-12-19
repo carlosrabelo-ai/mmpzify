@@ -76,20 +76,62 @@ func TestADown(t *testing.T) {
 }
 
 func TestABothNonzeroNoop(t *testing.T) {
-	if got, ambiguous := volumeSlide(32, 0x33); got != 32 || !ambiguous {
-		t.Fatalf("volumeSlide(32,0x33) = %d,%v, want 32,true", got, ambiguous)
+	if got, ambiguous := volumeSlide(32, 0x33); got != 32 || ambiguous {
+		t.Fatalf("volumeSlide(32,0x33) = %d,%v, want 32,false", got, ambiguous)
 	}
 }
 
-func TestAAmbiguousWarning(t *testing.T) {
+func TestABothNibblesNetDelta(t *testing.T) {
+	if got, _ := volumeSlide(32, 0x52); got != 35 {
+		t.Fatalf("volumeSlide(32,0x52) = %d, want 35", got)
+	}
+	if got, _ := volumeSlide(32, 0x25); got != 29 {
+		t.Fatalf("volumeSlide(32,0x25) = %d, want 29", got)
+	}
+}
+
+func TestABothNibblesClamp(t *testing.T) {
+	if got, _ := volumeSlide(63, 0x52); got != 64 {
+		t.Fatalf("volumeSlide(63,0x52) = %d, want 64", got)
+	}
+	if got, _ := volumeSlide(1, 0x25); got != 0 {
+		t.Fatalf("volumeSlide(1,0x25) = %d, want 0", got)
+	}
+}
+
+func TestABothNoAmbiguousWarning(t *testing.T) {
 	project := eventProject()
 	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0xA, Param: 0x33}
 	plan, diagnostics := Build(project, Options{})
-	if !hasDiagnostic(diagnostics, "W_EFFECT_AMBIGUOUS") {
-		t.Fatalf("diagnostics = %v, want W_EFFECT_AMBIGUOUS", diagnostics)
+	if hasDiagnostic(diagnostics, "W_EFFECT_AMBIGUOUS") {
+		t.Fatalf("diagnostics = %v, must not emit W_EFFECT_AMBIGUOUS", diagnostics)
 	}
-	if len(plan.Automation) != 0 {
-		t.Fatalf("automation = %+v, want no points for ambiguous slide", plan.Automation)
+	if len(plan.Automation) != 1 || len(plan.Automation[0].Amp) != 6 {
+		t.Fatalf("automation = %+v, want 6 amp points", plan.Automation)
+	}
+}
+
+func TestABothAutomationPoints(t *testing.T) {
+	project := eventProject()
+	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xC, Param: 0x20}
+	project.Patterns[0].Cells[1] = tracker.Cell{Note: 428, Instrument: 1}
+	project.Patterns[0].Cells[2] = tracker.Cell{Effect: 0xA, Param: 0x52}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	if len(plan.Automation) != 1 {
+		t.Fatalf("automation = %+v, want one curve", plan.Automation)
+	}
+	amp := plan.Automation[0].Amp
+	if len(amp) != 6 {
+		t.Fatalf("amp points = %+v, want 6 points", amp)
+	}
+	want := []int{32, 35, 38, 41, 44, 47}
+	for i, volume := range want {
+		if amp[i].Tick != 24+i*2 || amp[i].Prog != 1 || amp[i].Value != ampValue(volume) {
+			t.Fatalf("amp[%d] = %+v, want tick %d volume %d prog 1", i, amp[i], 24+i*2, volume)
+		}
 	}
 }
 
