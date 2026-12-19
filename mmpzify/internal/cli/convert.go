@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
@@ -16,6 +17,9 @@ import (
 func runConvert(args []string, stdout, stderr io.Writer) int {
 	output := ""
 	overwrite := false
+	interp := 1
+	var parseOptions mod.Options
+	var seqOptions sequencer.Options
 	var inputs []string
 
 	for i := 0; i < len(args); i++ {
@@ -30,6 +34,44 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 			output = args[i]
 		case "--overwrite":
 			overwrite = true
+		case "--interp":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "mmpzify: missing value for --interp")
+				return 2
+			}
+			i++
+			value, err := strconv.Atoi(args[i])
+			if err != nil || value < 0 || value > 2 {
+				fmt.Fprintf(stderr, "mmpzify: invalid value for --interp: %s\n", args[i])
+				return 2
+			}
+			interp = value
+		case "--assume-channels":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "mmpzify: missing value for --assume-channels")
+				return 2
+			}
+			i++
+			value, err := strconv.Atoi(args[i])
+			if err != nil {
+				fmt.Fprintf(stderr, "mmpzify: invalid value for --assume-channels: %s\n", args[i])
+				return 2
+			}
+			parseOptions.AssumeChannels = value
+		case "--dxx-wrap":
+			seqOptions.DXXWrap = true
+		case "--max-rows":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "mmpzify: missing value for --max-rows")
+				return 2
+			}
+			i++
+			value, err := strconv.Atoi(args[i])
+			if err != nil || value <= 0 {
+				fmt.Fprintf(stderr, "mmpzify: invalid value for --max-rows: %s\n", args[i])
+				return 2
+			}
+			seqOptions.MaxRows = value
 		default:
 			if strings.HasPrefix(arg, "-") {
 				fmt.Fprintf(stderr, "mmpzify: unknown argument: %s\n", arg)
@@ -49,6 +91,10 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	}
 
 	input := inputs[0]
+	if info, err := os.Stat(input); err == nil && info.IsDir() {
+		fmt.Fprintln(stderr, "mmpzify: directory inputs are not supported")
+		return 2
+	}
 	if output == "" {
 		output = defaultMMPOutput(input)
 	}
@@ -80,7 +126,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	project, diagnostics, err := mod.ParseFile(input, mod.Options{})
+	project, diagnostics, err := mod.ParseFile(input, parseOptions)
 	if err != nil {
 		printDiagnostics(stderr, diagnostics)
 		if len(diagnostics) == 0 {
@@ -90,7 +136,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		return exitCodeForDiagnostics(diagnostics)
 	}
 
-	plan, buildDiagnostics := sequencer.Build(project, sequencer.Options{})
+	plan, buildDiagnostics := sequencer.Build(project, seqOptions)
 	diagnostics = append(diagnostics, buildDiagnostics...)
 	printDiagnostics(stderr, diagnostics)
 	if code := exitCodeForDiagnostics(diagnostics); code != 0 {
@@ -99,7 +145,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 
 	exportOptions := lmms.ExportOptions{
 		OutputPath:  output,
-		Interp:      1,
+		Interp:      interp,
 		MaxXMLBytes: 512 << 20,
 		Overwrite:   overwrite,
 	}
