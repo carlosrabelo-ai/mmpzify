@@ -64,7 +64,14 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					state.detuneOffset = finetuneOffset(cell.Param&0x0F, project.Samples[state.sample].Finetune)
 				}
 			}
+			if cell.Effect == 0x8 {
+				state.pan = panLMMS(cell.Param)
+			}
+			if cell.Effect == 0xE && cell.Param>>4 == 0x8 {
+				state.pan = e8xPan(cell.Param & 0x0F)
+			}
 
+			madeNote := false
 			if cell.Note != 0 {
 				notePeriod := cell.Note
 				skipNote := false
@@ -83,6 +90,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						channels[channel].Events = append(channels[channel].Events, event)
 						noteIndexes[channel] = len(channels[channel].Events) - 1
 						pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
+						madeNote = true
 					}
 				}
 			}
@@ -169,8 +177,10 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					state.volume = fineVolume(state.volume, cell.Param)
 					automation.amp(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.volume, 1)
 				}
+				if sub == 0x8 && !madeNote && noteIndexes[channel] >= 0 {
+					automation.pan(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.pan, 0)
+				}
 			case 0x8:
-				state.pan = panLMMS(cell.Param)
 				channels[channel].Events = append(channels[channel].Events, tracker.Event{
 					Kind:          tracker.EventSetPan,
 					Tick:          row.Tick,
@@ -179,6 +189,9 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					SourcePattern: patternIndex,
 					SourceRow:     row.Row,
 				})
+				if !madeNote && noteIndexes[channel] >= 0 {
+					automation.pan(&channels[channel].Events[noteIndexes[channel]], row.Tick, state.pan, 0)
+				}
 			}
 		}
 	}
