@@ -54,6 +54,35 @@ func TestOffsetProjectTracks(t *testing.T) {
 	}
 }
 
+func TestRetriggerProject(t *testing.T) {
+	text, _, stderr, _ := convertOffsetsFixture(t)
+	for _, part := range []string{
+		`<note key="57" vol="100" pan="0" len="16" pos="12"/>`,
+		`<note key="57" vol="100" pan="0" len="4" pos="28"/>`,
+		`<note key="57" vol="100" pan="0" len="8" pos="32"/>`,
+	} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("XML missing retrigger note %q\n%s", part, text)
+		}
+	}
+	if strings.Contains(stderr, "W_RETRIGGER_OUT_OF_ROW") {
+		t.Fatalf("stderr = %q, unexpected retrigger warning", stderr)
+	}
+}
+
+func TestDelayProject(t *testing.T) {
+	text, _, stderr, _ := convertOffsetsFixture(t)
+	if !strings.Contains(text, `<note key="57" vol="100" pan="0" len="728" pos="40"/>`) {
+		t.Fatalf("XML missing delayed note at pos 40\n%s", text)
+	}
+	if strings.Contains(text, `pos="36"`) {
+		t.Fatalf("XML contains note at undelayed row tick 36\n%s", text)
+	}
+	if strings.Contains(stderr, "W_NOTE_DELAY_DROPPED") {
+		t.Fatalf("stderr = %q, unexpected delay warning", stderr)
+	}
+}
+
 func TestConvertSampleVariantsSummary(t *testing.T) {
 	_, stdout, _, _ := convertOffsetsFixture(t)
 	if !strings.Contains(stdout, "sample variants: 1 (limit 64)\n") {
