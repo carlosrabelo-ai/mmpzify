@@ -116,7 +116,7 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		return nil, []diag.Diagnostic{errorDiagnostic("E_TRUNCATED_S3M", message, len(data))}, errors.New(message)
 	}
 
-	channelMap, channels, channelDiagnostics, err := selectChannels(data[channelSettingsAt : channelSettingsAt+32])
+	channelMap, channelPan, channels, channelDiagnostics, err := selectChannels(data[channelSettingsAt : channelSettingsAt+32])
 	if err != nil {
 		return nil, channelDiagnostics, err
 	}
@@ -163,6 +163,7 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 		SourcePath: source,
 		Title:      textcodec.Decode(data[0:28]),
 		Channels:   channels,
+		ChannelPan: channelPan,
 		SongLength: songLength,
 		Restart:    0,
 		Orders:     orders,
@@ -199,17 +200,23 @@ func ParseBytes(data []byte, source string, opts Options) (*tracker.Project, []d
 	return project, diagnostics, nil
 }
 
-func selectChannels(settings []byte) ([32]int, int, []diag.Diagnostic, error) {
+func selectChannels(settings []byte) ([32]int, []int, int, []diag.Diagnostic, error) {
 	var channelMap [32]int
 	for i := range channelMap {
 		channelMap[i] = -1
 	}
+	var channelPan []int
 	active := 0
 	var diagnostics []diag.Diagnostic
 	for i, setting := range settings {
 		switch {
 		case setting <= 15:
 			channelMap[i] = active
+			if setting <= 7 {
+				channelPan = append(channelPan, -100)
+			} else {
+				channelPan = append(channelPan, 100)
+			}
 			active++
 		case setting <= 127:
 			message := fmt.Sprintf("unsupported S3M channel setting %d at channel %d", setting, i)
@@ -224,9 +231,9 @@ func selectChannels(settings []byte) ([32]int, int, []diag.Diagnostic, error) {
 	if active == 0 {
 		message := "S3M header has no active PCM channels"
 		diagnostics = append(diagnostics, errorDiagnostic("E_BAD_S3M_HEADER", message, channelSettingsAt))
-		return channelMap, 0, diagnostics, errors.New(message)
+		return channelMap, nil, 0, diagnostics, errors.New(message)
 	}
-	return channelMap, active, diagnostics, nil
+	return channelMap, channelPan, active, diagnostics, nil
 }
 
 func promoteWarnings(project *tracker.Project, diagnostics []diag.Diagnostic) (*tracker.Project, error) {

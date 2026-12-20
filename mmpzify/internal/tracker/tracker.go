@@ -20,6 +20,7 @@ type Project struct {
 	SourceSHA256 string
 	Title        string
 	Channels     int
+	ChannelPan   []int
 	SongLength   int
 	Restart      int
 	Orders       []int

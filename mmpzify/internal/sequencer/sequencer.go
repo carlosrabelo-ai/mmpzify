@@ -44,12 +44,34 @@ type channelState struct {
 	efxCursor       int
 }
 
-func newChannelState(index int) channelState {
+func newChannelState(index int, initialPan ...int) channelState {
+	pan := 0
+	if len(initialPan) > 0 {
+		pan = clampPan(initialPan[0])
+	}
 	return channelState{
 		index:        index,
 		volume:       64,
+		pan:          pan,
 		effectMemory: make(map[string]int),
 	}
+}
+
+func initialChannelPan(project *tracker.Project, channel int) int {
+	if project == nil || channel < 0 || channel >= len(project.ChannelPan) {
+		return 0
+	}
+	return clampPan(project.ChannelPan[channel])
+}
+
+func clampPan(pan int) int {
+	if pan < -100 {
+		return -100
+	}
+	if pan > 100 {
+		return 100
+	}
+	return pan
 }
 
 // Build flattens a tracker project into a format-independent plan.

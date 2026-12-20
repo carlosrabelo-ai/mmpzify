@@ -30,7 +30,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 	variants := newVariantBuilder(opts.MaxSampleVariants)
 	for i := range channels {
 		channels[i].Index = i
-		states[i] = newChannelState(i)
+		states[i] = newChannelState(i, initialChannelPan(project, i))
 		noteIndexes[i] = -1
 	}
 

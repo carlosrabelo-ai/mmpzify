@@ -171,6 +171,41 @@ func TestChannelSelection(t *testing.T) {
 	}
 }
 
+func TestChannelPanFromSettings(t *testing.T) {
+	base, diagnostics, err := ParseBytes(readFixture(t), "fixture.s3m", Options{})
+	if err != nil || len(diagnostics) != 0 {
+		t.Fatalf("ParseBytes() error = %v diagnostics = %+v", err, diagnostics)
+	}
+	if len(base.ChannelPan) != 2 || base.ChannelPan[0] != -100 || base.ChannelPan[1] != 100 {
+		t.Fatalf("ChannelPan = %v, want [-100 100]", base.ChannelPan)
+	}
+
+	data := cloneFixture(t)
+	for i := range data[0x40:0x60] {
+		data[0x40+i] = 255
+	}
+	data[0x40] = 0
+	data[0x41] = 7
+	data[0x42] = 8
+	data[0x43] = 15
+	project, diagnostics, err := ParseBytes(data, "pan.s3m", Options{})
+	if err != nil || len(diagnostics) != 0 {
+		t.Fatalf("ParseBytes() error = %v diagnostics = %+v", err, diagnostics)
+	}
+	if project.Channels != 4 {
+		t.Fatalf("Channels = %d, want 4", project.Channels)
+	}
+	want := []int{-100, -100, 100, 100}
+	if len(project.ChannelPan) != len(want) {
+		t.Fatalf("ChannelPan = %v, want %v", project.ChannelPan, want)
+	}
+	for i := range want {
+		if project.ChannelPan[i] != want[i] {
+			t.Fatalf("ChannelPan = %v, want %v", project.ChannelPan, want)
+		}
+	}
+}
+
 func TestHeaderErrors(t *testing.T) {
 	tests := []struct {
 		name   string

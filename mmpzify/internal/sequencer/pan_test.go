@@ -81,6 +81,68 @@ func TestPanNoteUsesRowPan(t *testing.T) {
 	}
 }
 
+func TestInitialChannelPan(t *testing.T) {
+	project := eventProject()
+	project.ChannelPan = []int{-100}
+	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	events := plan.Channels[0].Events
+	if len(events) == 0 || events[0].Kind != tracker.EventNoteOn || events[0].Pan != -100 {
+		t.Fatalf("events = %+v, want note with initial pan -100", events)
+	}
+
+	clamped := eventProject()
+	clamped.ChannelPan = []int{150}
+	clamped.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, _ = Build(clamped, Options{})
+	if events := plan.Channels[0].Events; len(events) == 0 || events[0].Pan != 100 {
+		t.Fatalf("clamped events = %+v, want note pan 100", events)
+	}
+}
+
+func TestModChannelPanNil(t *testing.T) {
+	project := eventProject()
+	project.Format = tracker.FormatMOD
+	project.ChannelPan = nil
+	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	events := plan.Channels[0].Events
+	if len(events) == 0 || events[0].Kind != tracker.EventNoteOn || events[0].Pan != 0 {
+		t.Fatalf("events = %+v, want note with pan 0", events)
+	}
+}
+
+func TestExplicitPanOverridesInitial(t *testing.T) {
+	project := eventProject()
+	project.ChannelPan = []int{-100}
+	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
+	project.Patterns[0].Cells[1] = tracker.Cell{Effect: 0x8, Param: 0xC0}
+	project.Patterns[0].Cells[2] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	events := plan.Channels[0].Events
+	if len(events) < 3 {
+		t.Fatalf("events = %+v, want note, set-pan, note", events)
+	}
+	if events[0].Kind != tracker.EventNoteOn || events[0].Pan != -100 {
+		t.Fatalf("first event = %+v, want note pan -100", events[0])
+	}
+	if events[1].Kind != tracker.EventSetPan || events[1].Pan != 50 {
+		t.Fatalf("second event = %+v, want set-pan 50", events[1])
+	}
+	if events[2].Kind != tracker.EventNoteOn || events[2].Pan != 50 {
+		t.Fatalf("third event = %+v, want note pan 50", events[2])
+	}
+}
+
 func TestE8xMidNoteAutomation(t *testing.T) {
 	project := eventProject()
 	project.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1}
