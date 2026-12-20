@@ -286,7 +286,7 @@ func TestAmpAllocatedBeforePan(t *testing.T) {
 	plan.Automation[0].Pan = []tracker.AutomationPoint{{Tick: 0, Value: 25, Prog: 0}}
 	tracks, _ := buildTracks(plan)
 	layout := buildAutomationLayout(plan, tracks)
-	spec := layout[automationKey(0, 1, 0)]
+	spec := layout[automationKey(0, 1, 0, false, 0)]
 	if spec.AmpID != 1000 || spec.PanID != 1001 {
 		t.Fatalf("ids = amp %d pan %d, want amp 1000 pan 1001", spec.AmpID, spec.PanID)
 	}

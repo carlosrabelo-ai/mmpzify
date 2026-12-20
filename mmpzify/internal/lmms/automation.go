@@ -22,23 +22,31 @@ type automationSpec struct {
 	PanID int
 }
 
-func automationKey(channel, sample, offset int) [3]int {
-	return [3]int{channel, sample, offset}
+type automationMapKey struct {
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
 }
 
-func buildAutomationLayout(plan *tracker.Plan, tracks []trackSpec) map[[3]int]automationSpec {
+func automationKey(channel, sample, offset int, filtered bool, mutation int) automationMapKey {
+	return automationMapKey{Channel: channel, Sample: sample, Offset: offset, Filtered: filtered, Mutation: mutation}
+}
+
+func buildAutomationLayout(plan *tracker.Plan, tracks []trackSpec) map[automationMapKey]automationSpec {
 	layout, _ := buildAutomationLayoutChecked(plan, tracks)
 	return layout
 }
 
-func buildAutomationLayoutChecked(plan *tracker.Plan, tracks []trackSpec) (map[[3]int]automationSpec, error) {
-	layout := make(map[[3]int]automationSpec, len(tracks))
+func buildAutomationLayoutChecked(plan *tracker.Plan, tracks []trackSpec) (map[automationMapKey]automationSpec, error) {
+	layout := make(map[automationMapKey]automationSpec, len(tracks))
 	if plan == nil {
 		return layout, nil
 	}
-	curves := make(map[[3]int]automationSpec)
+	curves := make(map[automationMapKey]automationSpec)
 	for _, automation := range plan.Automation {
-		key := automationKey(automation.Channel, automation.Sample, automation.Offset)
+		key := automationKey(automation.Channel, automation.Sample, automation.Offset, automation.Filtered, automation.Mutation)
 		spec := curves[key]
 		spec.Amp = append(spec.Amp, automation.Amp...)
 		spec.Pan = append(spec.Pan, automation.Pan...)
@@ -47,7 +55,7 @@ func buildAutomationLayoutChecked(plan *tracker.Plan, tracks []trackSpec) (map[[
 
 	next := firstAutomationID
 	for _, track := range tracks {
-		key := automationKey(track.Channel, track.Sample, track.Offset)
+		key := automationKey(track.Channel, track.Sample, track.Offset, track.Filtered, track.Mutation)
 		spec := curves[key]
 		if len(spec.Amp) > 0 {
 			if next > lastAutomationID {

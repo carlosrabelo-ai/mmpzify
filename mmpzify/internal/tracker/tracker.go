@@ -73,19 +73,23 @@ type Plan struct {
 	UsedPairs  []Pair
 }
 
-// SampleVariant is a derived sample used by one channel/sample/offset pair.
+// SampleVariant is a derived sample used by one channel/sample/offset/filter/mutation combination.
 type SampleVariant struct {
-	Channel int
-	Sample  int
-	Offset  int
-	Data    Sample
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
+	Data     Sample
 }
 
-// Pair is a resolved channel/sample/offset combination.
+// Pair is a resolved channel/sample/offset/filter/mutation combination.
 type Pair struct {
-	Channel int
-	Sample  int
-	Offset  int
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
 }
 
 // ChannelPlan is the monotonic event list for one channel.
@@ -110,6 +114,8 @@ type Event struct {
 	Channel       int
 	Sample        int
 	Offset        int
+	Filtered      bool
+	Mutation      int
 	Period        int
 	Key           int
 	Detune        float64
@@ -146,11 +152,13 @@ type AutomationPoint struct {
 	Prog  int
 }
 
-// TrackAutomation carries volume and pan curves for a channel/sample/offset pair.
+// TrackAutomation carries volume and pan curves for a channel/sample/offset/filter/mutation combination.
 type TrackAutomation struct {
-	Channel int
-	Sample  int
-	Offset  int
-	Amp     []AutomationPoint
-	Pan     []AutomationPoint
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
+	Amp      []AutomationPoint
+	Pan      []AutomationPoint
 }

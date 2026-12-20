@@ -16,7 +16,8 @@ func trackNotes(plan *tracker.Plan, track trackSpec) []tracker.Event {
 			if event.Kind != tracker.EventNoteOn {
 				continue
 			}
-			if event.Channel != track.Channel || event.Sample != track.Sample || event.Offset != track.Offset {
+			if event.Channel != track.Channel || event.Sample != track.Sample || event.Offset != track.Offset ||
+				event.Filtered != track.Filtered || event.Mutation != track.Mutation {
 				continue
 			}
 			if emptySampleNote(plan, event) {

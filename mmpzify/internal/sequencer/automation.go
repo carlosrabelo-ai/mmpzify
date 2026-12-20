@@ -6,22 +6,32 @@ import (
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
 
+type automationMapKey struct {
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
+}
+
 type automationBuilder struct {
-	curves map[[3]int]*tracker.TrackAutomation
+	curves map[automationMapKey]*tracker.TrackAutomation
 }
 
 func newAutomationBuilder() *automationBuilder {
-	return &automationBuilder{curves: make(map[[3]int]*tracker.TrackAutomation)}
+	return &automationBuilder{curves: make(map[automationMapKey]*tracker.TrackAutomation)}
 }
 
 func (b *automationBuilder) amp(event *tracker.Event, tick, channelVolume, prog int) {
-	key := [3]int{event.Channel, event.Sample, event.Offset}
+	key := automationMapKey{
+		Channel: event.Channel, Sample: event.Sample, Offset: event.Offset,
+		Filtered: event.Filtered, Mutation: event.Mutation,
+	}
 	curve := b.curves[key]
 	if curve == nil {
 		curve = &tracker.TrackAutomation{
-			Channel: event.Channel,
-			Sample:  event.Sample,
-			Offset:  event.Offset,
+			Channel: event.Channel, Sample: event.Sample, Offset: event.Offset,
+			Filtered: event.Filtered, Mutation: event.Mutation,
 		}
 		b.curves[key] = curve
 	}
@@ -34,18 +44,23 @@ func (b *automationBuilder) amp(event *tracker.Event, tick, channelVolume, prog 
 }
 
 func (b *automationBuilder) hasAmp(event *tracker.Event) bool {
-	curve := b.curves[[3]int{event.Channel, event.Sample, event.Offset}]
+	curve := b.curves[automationMapKey{
+		Channel: event.Channel, Sample: event.Sample, Offset: event.Offset,
+		Filtered: event.Filtered, Mutation: event.Mutation,
+	}]
 	return curve != nil && len(curve.Amp) > 0
 }
 
 func (b *automationBuilder) pan(event *tracker.Event, tick, value, prog int) {
-	key := [3]int{event.Channel, event.Sample, event.Offset}
+	key := automationMapKey{
+		Channel: event.Channel, Sample: event.Sample, Offset: event.Offset,
+		Filtered: event.Filtered, Mutation: event.Mutation,
+	}
 	curve := b.curves[key]
 	if curve == nil {
 		curve = &tracker.TrackAutomation{
-			Channel: event.Channel,
-			Sample:  event.Sample,
-			Offset:  event.Offset,
+			Channel: event.Channel, Sample: event.Sample, Offset: event.Offset,
+			Filtered: event.Filtered, Mutation: event.Mutation,
 		}
 		b.curves[key] = curve
 	}
@@ -69,7 +84,13 @@ func (b *automationBuilder) build() []tracker.TrackAutomation {
 		if out[i].Sample != out[j].Sample {
 			return out[i].Sample < out[j].Sample
 		}
-		return out[i].Offset < out[j].Offset
+		if out[i].Offset != out[j].Offset {
+			return out[i].Offset < out[j].Offset
+		}
+		if out[i].Filtered != out[j].Filtered {
+			return !out[i].Filtered
+		}
+		return out[i].Mutation < out[j].Mutation
 	})
 	return out
 }

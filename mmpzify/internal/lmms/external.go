@@ -10,6 +10,12 @@ func externalWAVPath(opts ExportOptions, track trackSpec) string {
 	if track.Offset > 0 {
 		name += fmt.Sprintf("_@%d", track.Offset)
 	}
+	if track.Filtered {
+		name += "_LPF"
+	}
+	if track.Mutation > 0 {
+		name += fmt.Sprintf("_EF%03d", track.Mutation)
+	}
 	return filepath.Join(opts.SampleDir, name+".wav")
 }
 

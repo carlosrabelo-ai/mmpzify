@@ -10,10 +10,25 @@ import (
 
 const maxSampleVariants = 64
 
+type variantDedupKey struct {
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
+}
+
+type variantMapKey struct {
+	Channel  int
+	Sample   int
+	Offset   int
+	Filtered bool
+	Mutation int
+}
+
 type variantBuilder struct {
 	limit    int
-	seen     map[[2]int]bool
-	variants map[[3]int]tracker.SampleVariant
+	seen     map[variantDedupKey]bool
+	variants map[variantMapKey]tracker.SampleVariant
 }
 
 func newVariantBuilder(limit int) *variantBuilder {
@@ -22,14 +37,18 @@ func newVariantBuilder(limit int) *variantBuilder {
 	}
 	return &variantBuilder{
 		limit:    limit,
-		seen:     make(map[[2]int]bool),
-		variants: make(map[[3]int]tracker.SampleVariant),
+		seen:     make(map[variantDedupKey]bool),
+		variants: make(map[variantMapKey]tracker.SampleVariant),
 	}
 }
 
 func (b *variantBuilder) add(channel, sample, offset int, data *tracker.Sample) (bool, bool) {
-	key := [3]int{channel, sample, offset}
-	variantKey := [2]int{sample, offset}
+	return b.addVariant(channel, sample, offset, false, 0, data)
+}
+
+func (b *variantBuilder) addVariant(channel, sample, offset int, filtered bool, mutation int, data *tracker.Sample) (bool, bool) {
+	key := variantMapKey{Channel: channel, Sample: sample, Offset: offset, Filtered: filtered, Mutation: mutation}
+	variantKey := variantDedupKey{Sample: sample, Offset: offset, Filtered: filtered, Mutation: mutation}
 	if _, ok := b.variants[key]; ok {
 		return true, false
 	}
@@ -39,7 +58,10 @@ func (b *variantBuilder) add(channel, sample, offset int, data *tracker.Sample) 
 		}
 		b.seen[variantKey] = true
 	}
-	b.variants[key] = tracker.SampleVariant{Channel: channel, Sample: sample, Offset: offset, Data: *data}
+	b.variants[key] = tracker.SampleVariant{
+		Channel: channel, Sample: sample, Offset: offset,
+		Filtered: filtered, Mutation: mutation, Data: *data,
+	}
 	return true, false
 }
 
@@ -55,7 +77,13 @@ func (b *variantBuilder) build() []tracker.SampleVariant {
 		if out[i].Sample != out[j].Sample {
 			return out[i].Sample < out[j].Sample
 		}
-		return out[i].Offset < out[j].Offset
+		if out[i].Offset != out[j].Offset {
+			return out[i].Offset < out[j].Offset
+		}
+		if out[i].Filtered != out[j].Filtered {
+			return !out[i].Filtered
+		}
+		return out[i].Mutation < out[j].Mutation
 	})
 	return out
 }

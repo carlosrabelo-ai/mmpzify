@@ -60,7 +60,10 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 		if inst.Data == nil {
 			continue
 		}
-		track := trackSpec{Sample: inst.Sample, Offset: inst.Offset}
+		track := trackSpec{
+			Sample: inst.Sample, Offset: inst.Offset,
+			Filtered: inst.Filtered, Mutation: inst.Mutation,
+		}
 		path := externalWAVPath(opts, track)
 		if _, ok := written[path]; ok {
 			continue
@@ -121,7 +124,7 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	return WriteAtomic(opts.OutputPath, data)
 }
 
-func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, tracks []trackSpec, layout map[[3]int]automationSpec) error {
+func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, tracks []trackSpec, layout map[automationMapKey]automationSpec) error {
 	if err := writer.OpenTag("lmms-project"); err != nil {
 		return err
 	}
@@ -192,7 +195,7 @@ func writeSchema12(writer *Writer, plan *tracker.Plan, opts ExportOptions, track
 	}
 
 	for _, track := range tracks {
-		spec := layout[automationKey(track.Channel, track.Sample, track.Offset)]
+		spec := layout[automationKey(track.Channel, track.Sample, track.Offset, track.Filtered, track.Mutation)]
 		if err := writeInstrumentTrack(writer, plan, opts, track, spec); err != nil {
 			return err
 		}

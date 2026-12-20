@@ -140,7 +140,7 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						diagnostics = append(diagnostics, offsetDiagnostics...)
 						if variant == nil {
 							dropOffsetNote = true
-						} else if ok, limited := variants.add(channel, sampleIndex, offsetBytes, variant); ok {
+						} else if ok, limited := variants.addVariant(channel, sampleIndex, offsetBytes, false, 0, variant); ok {
 							noteOffset = offsetBytes
 						} else if limited {
 							diagnostics = append(diagnostics, diag.Diagnostic{
@@ -171,7 +171,10 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						event.Offset = noteOffset
 						channels[channel].Events = append(channels[channel].Events, event)
 						noteIndexes[channel] = len(channels[channel].Events) - 1
-						pairs = appendPair(pairs, tracker.Pair{Channel: channel, Sample: event.Sample, Offset: event.Offset})
+						pairs = appendPair(pairs, tracker.Pair{
+							Channel: channel, Sample: event.Sample, Offset: event.Offset,
+							Filtered: event.Filtered, Mutation: event.Mutation,
+						})
 						madeNote = true
 					}
 				}
@@ -337,7 +340,13 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 		if pairs[i].Sample != pairs[j].Sample {
 			return pairs[i].Sample < pairs[j].Sample
 		}
-		return pairs[i].Offset < pairs[j].Offset
+		if pairs[i].Offset != pairs[j].Offset {
+			return pairs[i].Offset < pairs[j].Offset
+		}
+		if pairs[i].Filtered != pairs[j].Filtered {
+			return !pairs[i].Filtered
+		}
+		return pairs[i].Mutation < pairs[j].Mutation
 	})
 	return channels, diagnostics, pairs, automation.build(), variants.build()
 }
