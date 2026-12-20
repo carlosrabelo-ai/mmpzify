@@ -57,6 +57,16 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 			cell := pattern.Cells[index]
 			state := &states[channel]
 
+			if cell.Effect == tracker.EffectS3MTremor {
+				if !state.lastTremorRow || cell.Param != state.lastTremorParam {
+					state.tremorCount = 0
+				}
+				state.lastTremorParam = cell.Param
+				state.lastTremorRow = true
+			} else {
+				state.lastTremorRow = false
+			}
+
 			if cell.Instrument != 0 {
 				state.sample = cell.Instrument
 				if cell.Note == 0 {
@@ -389,6 +399,40 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 							channels[channel].Events = append(channels[channel].Events, retrigger)
 							noteIndexes[channel] = len(channels[channel].Events) - 1
 						}
+					}
+				}
+			case tracker.EffectS3MTremor:
+				if state.noteActive && noteIndexes[channel] >= 0 {
+					x := cell.Param >> 4
+					y := cell.Param & 0x0F
+					cycle := x + y + 2
+					event := &channels[channel].Events[noteIndexes[channel]]
+					for tick := 0; tick < speed; tick++ {
+						phase := state.tremorCount % cycle
+						volume := state.volume
+						if phase < y+1 {
+							volume = 0
+						}
+						automation.amp(event, row.Tick+tick*rowTicks/speed, volume, 0)
+						state.tremorCount++
+					}
+				}
+			case tracker.EffectS3MRetrigger:
+				x := cell.Param >> 4
+				y := cell.Param & 0x0F
+				if y != 0 && state.noteActive && noteIndexes[channel] >= 0 {
+					base := channels[channel].Events[noteIndexes[channel]]
+					for tick := y; tick < speed; tick += y {
+						state.volume = s3mRetriggerVolume(state.volume, x)
+						retrigger := base
+						retrigger.Tick = row.Tick + tick*rowTicks/speed
+						retrigger.Volume = float64(state.volume)
+						retrigger.Duration = 0
+						retrigger.Cut = false
+						retrigger.CutTick = 0
+						retrigger.DetunePoints = nil
+						channels[channel].Events = append(channels[channel].Events, retrigger)
+						noteIndexes[channel] = len(channels[channel].Events) - 1
 					}
 				}
 			case 0x8:

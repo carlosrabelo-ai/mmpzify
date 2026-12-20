@@ -42,6 +42,9 @@ type channelState struct {
 	efxSpeed        int
 	efxAccumulator  int
 	efxCursor       int
+	tremorCount     int
+	lastTremorParam int
+	lastTremorRow   bool
 }
 
 func newChannelState(index int, initialPan ...int) channelState {
