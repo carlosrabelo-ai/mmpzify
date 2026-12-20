@@ -45,14 +45,14 @@ Entradas suportadas:
 | `<dd>CH` ou `<dd>CN` (`dd` é `10`..`32`) | `dd` |
 
 - Arquivos SoundTracker MOD de 15 samples: 4 canais, 15 samples, sem magic, 64 linhas por pattern.
-- Módulos ScreamTracker III (S3M), detectados pelo conteúdo (`0x1A`/`0x10` nos bytes de header e assinatura `SCRM` em `0x2C`) independentemente da extensão do arquivo: patterns empacotados, listas de ordem, samples PCM mono/estéreo de 8 e 16 bits não empacotados (de-planarizados e intercalados), pan inicial esquerda/direita por canal a partir de `channelSettings` (`0..7` esquerda, `8..15` direita) e efeitos `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
+- Módulos ScreamTracker III (S3M), detectados pelo conteúdo (`0x1A`/`0x10` nos bytes de header e assinatura `SCRM` em `0x2C`) independentemente da extensão do arquivo: patterns empacotados, listas de ordem, samples PCM mono/estéreo de 8 e 16 bits não empacotados (de-planarizados e intercalados), pan inicial esquerda/direita por canal a partir de `channelSettings` (`0..7` esquerda, `8..15` direita) e efeitos `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`I`/`J`/`K`/`L`/`O`/`Q`/`R`/`S`/`T`/`U`/`X`, com subcomandos especiais `S1x`/`S3x`/`S4x`/`S8x`/`SCx`/`SDx`.
 
 Limitações:
 
 - Layouts `FLT8` são rejeitados.
 - O suporte a SoundTracker de 15 samples cobre somente o layout de 4 canais; outras contagens de canais nesse formato não são suportadas (`--assume-channels` continua sendo uma sobreposição da CLI).
 - MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM e IT não são suportados.
-- O suporte a S3M cobre samples PCM mono/estéreo de 8 e 16 bits não empacotados, canais PCM ativos e pan inicial por canal; instrumentos OPL/Adlib são ignorados com aviso, configurações de canal Adlib são ignoradas com aviso, samples DP30ADPCM são rejeitados (`E_UNSUPPORTED_S3M_SAMPLE`) e comandos S3M não suportados são reportados como avisos.
+- O suporte a S3M cobre samples PCM mono/estéreo de 8 e 16 bits não empacotados, canais PCM ativos e pan inicial por canal; instrumentos OPL/Adlib são ignorados com aviso, configurações de canal Adlib são ignoradas com aviso, samples DP30ADPCM são rejeitados (`E_UNSUPPORTED_S3M_SAMPLE`), e comandos S3M `M`/`N` (volume/slide de canal), `P` (panning slide), `V`/`W` (volume/slide global), `Y` (panbrello), `Z` (MIDI macro) e subcomandos `S0x`/`S2x`/`S5x`/`S6x`/`S9x`/`SAx`/`SBx`/`SEx`/`SFx` são reportados como avisos.
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
 - O `convert` aceita um ou mais arquivos de entrada posicionais (por exemplo, um glob expandido pelo shell), mas varredura de diretórios, travessia recursiva, modo batch com diretório de saída, jobs paralelos, watch mode e dry-run não são suportados.
 - Efeitos não suportados e valores fora de faixa são reportados como diagnósticos; efeitos MOD implementados (glissando, waveforms de vibrato/tremolo, slides de volume com dois nibbles e múltiplos jumps em uma linha) são aplicados sem esses avisos.

@@ -45,14 +45,14 @@ Supported inputs:
 | `<dd>CH` or `<dd>CN` (`dd` is `10`..`32`) | `dd` |
 
 - 15-sample SoundTracker MOD files: 4 channels, 15 samples, no format magic, 64 rows per pattern.
-- ScreamTracker III (S3M) modules, detected by content (`0x1A`/`0x10` header bytes and `SCRM` signature at `0x2C`) regardless of filename extension: packed patterns, order lists, unpacked 8-bit and 16-bit mono/stereo PCM samples (de-planarized and interleaved), initial channel left/right panning from `channelSettings` (`0..7` left, `8..15` right), and effects `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
+- ScreamTracker III (S3M) modules, detected by content (`0x1A`/`0x10` header bytes and `SCRM` signature at `0x2C`) regardless of filename extension: packed patterns, order lists, unpacked 8-bit and 16-bit mono/stereo PCM samples (de-planarized and interleaved), initial channel left/right panning from `channelSettings` (`0..7` left, `8..15` right), and effects `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`I`/`J`/`K`/`L`/`O`/`Q`/`R`/`S`/`T`/`U`/`X`, with `S1x`/`S3x`/`S4x`/`S8x`/`SCx`/`SDx` special sub-commands.
 
 Limitations:
 
 - `FLT8` split layouts are rejected.
 - 15-sample SoundTracker support covers the 4-channel layout only; other 15-sample channel counts are unsupported (`--assume-channels` remains a CLI override).
 - MED, DigiBooster, Sonic Arranger, synth/chip formats, XM, and IT are unsupported.
-- S3M support covers unpacked 8-bit and 16-bit mono/stereo PCM samples, active PCM channels, and initial channel panning; OPL/Adlib instruments are skipped with a warning, Adlib channel settings are ignored with a warning, DP30ADPCM samples are rejected (`E_UNSUPPORTED_S3M_SAMPLE`), and unsupported S3M commands are reported as warnings.
+- S3M support covers unpacked 8-bit and 16-bit mono/stereo PCM samples, active PCM channels, and initial channel panning; OPL/Adlib instruments are skipped with a warning, Adlib channel settings are ignored with a warning, DP30ADPCM samples are rejected (`E_UNSUPPORTED_S3M_SAMPLE`), and S3M `M`/`N` (channel volume/slide), `P` (panning slide), `V`/`W` (global volume/slide), `Y` (panbrello), `Z` (MIDI macro) commands plus `S0x`/`S2x`/`S5x`/`S6x`/`S9x`/`SAx`/`SBx`/`SEx`/`SFx` sub-commands are reported as warnings.
 - Output is `.mmp` schema 1.2 only: no `.mmpz`, no schema 1.3, and no embedded samples.
 - `convert` accepts one or more positional input files (for example a shell-expanded glob), but directory scanning, recursive traversal, output-directory batch mode, parallel jobs, watch mode, and dry-run are not supported.
 - Unsupported effects and out-of-range values are reported as diagnostics; implemented MOD effects (glissando, vibrato/tremolo waveforms, dual-nibble volume slides, and multiple jumps on a row) are applied without those warnings.

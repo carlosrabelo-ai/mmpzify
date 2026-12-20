@@ -56,4 +56,4 @@ Gates:
 | 017 | `done` | 009, 010, 011 | [Remaining MOD effect semantics](017-remaining-mod-effects.md) |
 | 018 | `done` | 009, 010, 011, 017 | [Filter and sample-loop emulation](018-filter-and-sample-loop-emulation.md) |
 | 019 | `done` | 015, 018 | [S3M sample and channel extensions](019-s3m-sample-and-channel-extensions.md) |
-| 020 | `implementing` | 015, 017, 018, 019 | [Extended S3M effects](020-s3m-extended-effects.md) |
+| 020 | `done` | 015, 017, 018, 019 | [Extended S3M effects](020-s3m-extended-effects.md) |
