@@ -4,7 +4,7 @@ Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples, SoundTracker M
 
 ## Destaques
 
-- Entrada ProTracker MOD de 31 samples, SoundTracker MOD de 4 canais e 15 samples e módulos ScreamTracker III (S3M).
+- Entrada ProTracker MOD de 31 samples, SoundTracker MOD de 4 canais e 15 samples e módulos ScreamTracker III (S3M), incluindo samples S3M de 16 bits/estéreo e pan inicial esquerda/direita por canal.
 - Saída LMMS `.mmp` schema 1.2 com samples WAV PCM externos de 16 bits.
 - Notas, automação de tempo, loops de sample, automação de volume e pan, efeitos de pitch (incluindo arpeggio, portamento com glissando, waveforms de vibrato/tremolo e finetune), offsets de sample, retrigger e atraso de nota.
 - Tratamento determinístico de slides de volume com dois nibbles e múltiplos efeitos de jump; avisos são emitidos apenas para efeitos não suportados e dados fora de faixa.
@@ -45,14 +45,14 @@ Entradas suportadas:
 | `<dd>CH` ou `<dd>CN` (`dd` é `10`..`32`) | `dd` |
 
 - Arquivos SoundTracker MOD de 15 samples: 4 canais, 15 samples, sem magic, 64 linhas por pattern.
-- Módulos ScreamTracker III (S3M), detectados pelo conteúdo (`0x1A`/`0x10` nos bytes de header e assinatura `SCRM` em `0x2C`) independentemente da extensão do arquivo: patterns empacotados, listas de ordem, samples PCM mono de 8 bits não empacotados e efeitos `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
+- Módulos ScreamTracker III (S3M), detectados pelo conteúdo (`0x1A`/`0x10` nos bytes de header e assinatura `SCRM` em `0x2C`) independentemente da extensão do arquivo: patterns empacotados, listas de ordem, samples PCM mono/estéreo de 8 e 16 bits não empacotados (de-planarizados e intercalados), pan inicial esquerda/direita por canal a partir de `channelSettings` (`0..7` esquerda, `8..15` direita) e efeitos `A`/`B`/`C`/`D`/`E`/`F`/`G`/`H`/`J`/`O`/`T`/`X`.
 
 Limitações:
 
 - Layouts `FLT8` são rejeitados.
 - O suporte a SoundTracker de 15 samples cobre somente o layout de 4 canais; outras contagens de canais nesse formato não são suportadas (`--assume-channels` continua sendo uma sobreposição da CLI).
 - MED, DigiBooster, Sonic Arranger, formatos synth/chip, XM e IT não são suportados.
-- O suporte a S3M cobre PCM mono de 8 bits não empacotado e canais PCM ativos; instrumentos OPL/Adlib são ignorados com aviso, configurações de canal Adlib são ignoradas com aviso, samples DP30ADPCM/estéreo/16 bits são rejeitados (`E_UNSUPPORTED_S3M_SAMPLE`) e comandos S3M não suportados são reportados como avisos.
+- O suporte a S3M cobre samples PCM mono/estéreo de 8 e 16 bits não empacotados, canais PCM ativos e pan inicial por canal; instrumentos OPL/Adlib são ignorados com aviso, configurações de canal Adlib são ignoradas com aviso, samples DP30ADPCM são rejeitados (`E_UNSUPPORTED_S3M_SAMPLE`) e comandos S3M não suportados são reportados como avisos.
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
 - O `convert` aceita um ou mais arquivos de entrada posicionais (por exemplo, um glob expandido pelo shell), mas varredura de diretórios, travessia recursiva, modo batch com diretório de saída, jobs paralelos, watch mode e dry-run não são suportados.
 - Efeitos não suportados e valores fora de faixa são reportados como diagnósticos; efeitos MOD implementados (glissando, waveforms de vibrato/tremolo, slides de volume com dois nibbles e múltiplos jumps em uma linha) são aplicados sem esses avisos.

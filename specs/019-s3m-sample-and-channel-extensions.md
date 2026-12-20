@@ -1,6 +1,6 @@
 # 019 — S3M sample and channel extensions
 
-- Status: `implementing`
+- Status: `done`
 - Depends on: `015`, `018`
 
 ## Goal
@@ -165,4 +165,4 @@ Check a box only in the change that implements that task. One change implements 
 - [x] 019.1 Implement S3M 16-bit and stereo PCM extraction — flags, planar-to-interleaved conversion, signed/unsigned conversion, frame loops, truncation/odd-length warnings, SHA-256; extended sample tests pass.
 - [x] 019.2 Implement `Project.ChannelPan` and S3M initial channel panning — settings `0..7/8..15` mapping, sequencer initial pan, MOD nil compatibility, explicit pan override; pan/detect tests pass.
 - [x] 019.3 Add the `stereo16.s3m` fixture and CLI coverage — inspect loop-byte output, plan initial pan, convert 16-bit/stereo WAVs, and remaining pack rejection; CLI tests pass.
-- [ ] 019.4 Update `README.md` and `README-PT.md` for extended S3M samples and initial channel panning — English/Portuguese sections match.
+- [x] 019.4 Update `README.md` and `README-PT.md` for extended S3M samples and initial channel panning — English/Portuguese sections match.
