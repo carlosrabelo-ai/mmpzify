@@ -171,6 +171,7 @@ func newPlanJSON(project *tracker.Project, plan *tracker.Plan) planJSON {
 				item.Sample = event.Sample
 				item.Period = event.Period
 				item.Duration = event.Duration
+				item.Pan = event.Pan
 			case tracker.EventSetVolume:
 				item.Value = event.Volume
 			case tracker.EventSetPan:

@@ -125,8 +125,14 @@ func printInspect(w io.Writer, path string, project *tracker.Project) {
 	fmt.Fprintf(w, "samples: %d\n", len(project.Samples)-1)
 	for i := 1; i < len(project.Samples); i++ {
 		sample := project.Samples[i]
+		bytesPerSample := sample.BitDepth / 8
+		if bytesPerSample < 1 {
+			bytesPerSample = 1
+		}
+		loopStart := sample.LoopStart * bytesPerSample
+		loopLength := sample.LoopLength * bytesPerSample
 		fmt.Fprintf(w, "  S%02d name=%q length=%d volume=%d finetune=%d loop=%d+%d sha256=%s\n",
-			i, sample.Name, sample.Length, sample.Volume, sample.Finetune, sample.LoopStart, sample.LoopLength, sample.SHA256)
+			i, sample.Name, sample.Length, sample.Volume, sample.Finetune, loopStart, loopLength, sample.SHA256)
 	}
 }
 
