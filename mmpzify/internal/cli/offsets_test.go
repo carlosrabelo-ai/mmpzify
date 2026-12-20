@@ -26,8 +26,8 @@ func convertOffsetsFixture(t *testing.T) (string, string, string, string) {
 
 func TestOffsetProjectTracks(t *testing.T) {
 	text, _, stderr, sampleDir := convertOffsetsFixture(t)
-	if !strings.Contains(stderr, "W_OFFSET_LOOP_DISABLED") {
-		t.Fatalf("stderr = %q, want W_OFFSET_LOOP_DISABLED", stderr)
+	if strings.Contains(stderr, "W_OFFSET_LOOP_DISABLED") {
+		t.Fatalf("stderr = %q, must not disable loop for an offset inside the loop", stderr)
 	}
 	for _, part := range []string{
 		`name="Channel 1 · S01"`,

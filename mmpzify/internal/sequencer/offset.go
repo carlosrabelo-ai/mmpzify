@@ -96,7 +96,17 @@ func sampleOffsetVariant(sample *tracker.Sample, offsetBytes int) (*tracker.Samp
 	if sample == nil || offsetBytes <= 0 {
 		return nil, nil
 	}
-	if offsetBytes >= len(sample.PCM) {
+	bytesPerSample := sample.BitDepth / 8
+	if bytesPerSample <= 0 {
+		bytesPerSample = 1
+	}
+	channels := sample.Channels
+	if channels <= 0 {
+		channels = 1
+	}
+	frameBytes := bytesPerSample * channels
+	startByte := (offsetBytes / frameBytes) * frameBytes
+	if startByte >= len(sample.PCM) {
 		return nil, []diag.Diagnostic{{
 			Code:     "W_SAMPLE_OFFSET_OOB",
 			Severity: diag.Warning,
@@ -104,26 +114,68 @@ func sampleOffsetVariant(sample *tracker.Sample, offsetBytes int) (*tracker.Samp
 			Context:  diag.Context{Sample: sample.Index},
 		}}
 	}
-
+	frameOffset := startByte / frameBytes
+	frames := len(sample.PCM) / frameBytes
 	variant := *sample
-	variant.PCM = append([]byte(nil), sample.PCM[offsetBytes:]...)
-	variant.Length = len(variant.PCM)
 	variant.Name = fmt.Sprintf("%s @%d", sample.Name, offsetBytes)
 	var diagnostics []diag.Diagnostic
-	if variant.LoopEnabled {
-		if variant.LoopStart < offsetBytes {
-			variant.LoopEnabled = false
-			variant.LoopStart = 0
-			variant.LoopLength = 0
-			diagnostics = append(diagnostics, diag.Diagnostic{
-				Code:     "W_OFFSET_LOOP_DISABLED",
-				Severity: diag.Warning,
-				Message:  fmt.Sprintf("sample %d loop starts before offset %d", sample.Index, offsetBytes),
-				Context:  diag.Context{Sample: sample.Index},
-			})
-		} else {
-			variant.LoopStart -= offsetBytes
-		}
+	if !variant.LoopEnabled || variant.LoopLength <= 0 {
+		variant.PCM = append([]byte(nil), sample.PCM[startByte:]...)
+		variant.Length = len(variant.PCM)
+		variant.LoopEnabled = false
+		variant.LoopStart = 0
+		variant.LoopLength = 0
+		return &variant, nil
+	}
+	loopStart := sample.LoopStart
+	if loopStart < 0 {
+		loopStart = 0
+	}
+	if loopStart > frames {
+		loopStart = frames
+	}
+	loopEnd := sample.LoopStart + sample.LoopLength
+	if loopEnd > frames {
+		loopEnd = frames
+	}
+	if loopEnd <= loopStart {
+		variant.PCM = append([]byte(nil), sample.PCM[startByte:]...)
+		variant.Length = len(variant.PCM)
+		variant.LoopEnabled = false
+		variant.LoopStart = 0
+		variant.LoopLength = 0
+		return &variant, nil
+	}
+	switch {
+	case frameOffset >= loopEnd:
+		variant.PCM = append([]byte(nil), sample.PCM[startByte:]...)
+		variant.Length = len(variant.PCM)
+		variant.LoopEnabled = false
+		variant.LoopStart = 0
+		variant.LoopLength = 0
+		diagnostics = append(diagnostics, diag.Diagnostic{
+			Code:     "W_OFFSET_LOOP_DISABLED",
+			Severity: diag.Warning,
+			Message:  fmt.Sprintf("sample %d loop starts before offset %d", sample.Index, offsetBytes),
+			Context:  diag.Context{Sample: sample.Index},
+		})
+	case frameOffset <= loopStart:
+		variant.PCM = append([]byte(nil), sample.PCM[startByte:]...)
+		variant.Length = len(variant.PCM)
+		variant.LoopStart = loopStart - frameOffset
+		variant.LoopLength = loopEnd - loopStart
+		variant.LoopEnabled = true
+	default:
+		loopStartByte := loopStart * frameBytes
+		loopEndByte := loopEnd * frameBytes
+		pcm := make([]byte, 0, loopEndByte-startByte+loopEndByte-loopStartByte)
+		pcm = append(pcm, sample.PCM[startByte:loopEndByte]...)
+		pcm = append(pcm, sample.PCM[loopStartByte:loopEndByte]...)
+		variant.PCM = pcm
+		variant.Length = len(pcm)
+		variant.LoopEnabled = true
+		variant.LoopStart = loopEnd - frameOffset
+		variant.LoopLength = loopEnd - loopStart
 	}
 	return &variant, diagnostics
 }

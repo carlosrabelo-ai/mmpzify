@@ -89,12 +89,91 @@ func TestOffsetLoopAdjust(t *testing.T) {
 func TestOffsetLoopDisabled(t *testing.T) {
 	sample := loopSample()
 	sample.LoopStart = 1
-	variant, diagnostics := sampleOffsetVariant(sample, 2)
+	variant, diagnostics := sampleOffsetVariant(sample, 5)
 	if variant == nil || variant.LoopEnabled {
 		t.Fatalf("variant = %+v, want disabled loop", variant)
 	}
 	if len(diagnostics) != 1 || diagnostics[0].Code != "W_OFFSET_LOOP_DISABLED" {
 		t.Fatalf("diagnostics = %v, want W_OFFSET_LOOP_DISABLED", diagnostics)
+	}
+}
+
+func TestOffsetLoopConcatPreserved(t *testing.T) {
+	sample := loopSample()
+	sample.LoopStart = 1
+	sample.LoopLength = 4
+	variant, diagnostics := sampleOffsetVariant(sample, 2)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", diagnostics)
+	}
+	wantPCM := []byte{2, 3, 4, 1, 2, 3, 4}
+	if variant == nil || !variant.LoopEnabled || variant.LoopStart != 3 || variant.LoopLength != 4 ||
+		variant.Length != len(wantPCM) || string(variant.PCM) != string(wantPCM) {
+		t.Fatalf("variant = %+v PCM=%v, want loop start 3 length 4 PCM %v", variant, variant.PCM, wantPCM)
+	}
+}
+
+func TestOffsetStartAtLoopEndDisabled(t *testing.T) {
+	sample := loopSample()
+	sample.LoopStart = 1
+	sample.LoopLength = 4
+	variant, diagnostics := sampleOffsetVariant(sample, 5)
+	if variant == nil || variant.LoopEnabled || variant.LoopStart != 0 || variant.LoopLength != 0 {
+		t.Fatalf("variant = %+v, want disabled loop at loop end", variant)
+	}
+	if string(variant.PCM) != string([]byte{5, 6, 7}) || variant.Length != 3 {
+		t.Fatalf("variant PCM = %v length %d, want [5 6 7]/3", variant.PCM, variant.Length)
+	}
+	if len(diagnostics) != 1 || diagnostics[0].Code != "W_OFFSET_LOOP_DISABLED" {
+		t.Fatalf("diagnostics = %v, want W_OFFSET_LOOP_DISABLED", diagnostics)
+	}
+}
+
+func TestOffsetBeforeLoopStart(t *testing.T) {
+	variant, diagnostics := sampleOffsetVariant(loopSample(), 2)
+	if len(diagnostics) != 0 || variant == nil {
+		t.Fatalf("variant=%v diagnostics=%v, want variant and no diagnostics", variant, diagnostics)
+	}
+	if !variant.LoopEnabled || variant.LoopStart != 2 || variant.LoopLength != 4 {
+		t.Fatalf("variant = %+v, want loop start 2 length 4", variant)
+	}
+}
+
+func TestOffsetLoopConcatWithFilter(t *testing.T) {
+	project := eventProject()
+	pcm := make([]byte, 512)
+	for i := range pcm {
+		pcm[i] = byte(i)
+	}
+	sample := tracker.Sample{
+		Index: 1, Name: "loop", Length: 512, PCM: pcm,
+		BitDepth: 8, Channels: 1, Rate: 8287, Volume: 64,
+		LoopStart: 64, LoopLength: 256, LoopEnabled: true,
+	}
+	project.Samples[1] = sample
+	project.Patterns[0].Cells[0] = tracker.Cell{Effect: 0xE, Param: 0x00}
+	project.Patterns[0].Cells[1] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0x9, Param: 0x01}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	if len(plan.Variants) != 1 {
+		t.Fatalf("variants = %+v, want one filtered offset variant", plan.Variants)
+	}
+	variant := plan.Variants[0]
+	if !variant.Filtered || variant.Offset != 256 || variant.Channel != 0 || variant.Sample != 1 {
+		t.Fatalf("variant = %+v, want filtered offset 256", variant)
+	}
+	offsetVariant, offsetDiagnostics := sampleOffsetVariant(&sample, 256)
+	if len(offsetDiagnostics) != 0 || offsetVariant == nil {
+		t.Fatalf("offset variant = %v diagnostics = %v", offsetVariant, offsetDiagnostics)
+	}
+	want := filterSample(*offsetVariant)
+	if string(variant.Data.PCM) != string(want.PCM) || variant.Data.Length != want.Length || variant.Data.SHA256 != want.SHA256 {
+		t.Fatalf("variant data mismatch with filter(offset(sample))")
+	}
+	if len(project.Samples[1].PCM) != 512 || string(project.Samples[1].PCM) != string(pcm) {
+		t.Fatal("source sample was mutated")
 	}
 }
 
