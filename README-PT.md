@@ -23,11 +23,15 @@ Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples, SoundTracker M
 
 ```bash
 make build
+make build-linux
+make build-windows
 make test
 make quality
 ```
 
-`make build` gera o binário em `bin/mmpzify`. `make install` instala em `~/.local/bin`, e `make uninstall` remove o binário instalado.
+`make build` gera os dois executáveis: Linux amd64 em `bin/mmpzify` e Windows amd64 em `bin/mmpzify.exe`. `make build-linux` e `make build-windows` geram cada alvo individualmente. `make install` instala `bin/mmpzify` em `~/.local/bin`, e `make uninstall` remove o binário instalado.
+
+O workflow **Build binaries** do GitHub Actions pode ser disparado manualmente na aba Actions (`workflow_dispatch`) e publica os artefatos `mmpzify-linux-amd64` e `mmpzify-windows-amd64`.
 
 ## Entradas Suportadas e Limitações
 

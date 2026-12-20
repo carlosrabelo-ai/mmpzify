@@ -1,0 +1,41 @@
+name: Build binaries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build executables
+        run: make build
+
+      - name: Stage artifacts
+        run: |
+          mkdir -p dist
+          cp bin/mmpzify dist/mmpzify-linux-amd64
+          cp bin/mmpzify.exe dist/mmpzify-windows-amd64.exe
+
+      - name: Upload Linux executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmpzify-linux-amd64
+          path: dist/mmpzify-linux-amd64
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmpzify-windows-amd64
+          path: dist/mmpzify-windows-amd64.exe

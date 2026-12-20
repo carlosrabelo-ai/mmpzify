@@ -2,7 +2,7 @@ MAKEFLAGS += --no-print-directory
 
 .DEFAULT_GOAL := help
 
-.PHONY: build clean fmt fmt-check help install lint quality test uninstall
+.PHONY: build build-linux build-windows clean fmt fmt-check help install lint quality test uninstall
 
 help: ## Show available targets
 	@echo "mmpzify - Available targets"
@@ -11,8 +11,14 @@ help: ## Show available targets
 		| sort \
 		| awk 'BEGIN {FS = ":.*## "} {printf "  %-15s %s\n", $$1, $$2}'
 
-build: ## Build bin/mmpzify
+build: ## Build Linux and Windows executables
 	@./.make/build.sh
+
+build-linux: ## Build Linux amd64 executable bin/mmpzify
+	@./.make/build-linux.sh
+
+build-windows: ## Build Windows amd64 executable bin/mmpzify.exe
+	@./.make/build-windows.sh
 
 test: ## Run Go tests
 	@./.make/test.sh
