@@ -435,6 +435,21 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						noteIndexes[channel] = len(channels[channel].Events) - 1
 					}
 				}
+			case tracker.EffectS3MTremolo:
+				x := cell.Param >> 4
+				y := cell.Param & 0x0F
+				if state.noteActive && noteIndexes[channel] >= 0 && (x != 0 || y != 0) {
+					event := &channels[channel].Events[noteIndexes[channel]]
+					automation.amp(event, row.Tick, state.volume, 1)
+					step := 4 * x
+					depth := 4 * y
+					for tick := 1; tick < speed; tick++ {
+						state.tremoloPos = (state.tremoloPos + step) & 0x3F
+						delta := waveValue(state.tremoloWaveform, state.tremoloPos, state.index) * depth / 64
+						volume := clampVolume(state.volume + delta)
+						automation.amp(event, row.Tick+tick*rowTicks/speed, volume, 1)
+					}
+				}
 			case 0x8:
 				channels[channel].Events = append(channels[channel].Events, tracker.Event{
 					Kind:          tracker.EventSetPan,

@@ -102,6 +102,20 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 			points = append(points, pitchTick{Tick: tick, Period: vibratoTick(state, effective>>4, effective&0x0F, tick)})
 		}
 		return points, nil
+	case tracker.EffectS3MFineVibrato:
+		x := param >> 4
+		y := param & 0x0F
+		if x == 0 && y == 0 {
+			return nil, nil
+		}
+		points := make([]pitchTick, 0, speed)
+		points = append(points, pitchTick{Tick: 0, Period: state.period})
+		for tick := 1; tick < speed; tick++ {
+			state.vibratoPos = (state.vibratoPos + x) & 0x3F
+			delta := waveValue(state.vibratoWaveform, state.vibratoPos, channel) * y / 64
+			points = append(points, pitchTick{Tick: tick, Period: clampPeriod(state.period + delta)})
+		}
+		return points, nil
 	case 0xE:
 		sub := param >> 4
 		if sub == 1 || sub == 2 {

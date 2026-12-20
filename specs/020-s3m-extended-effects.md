@@ -206,6 +206,6 @@ Check a box only in the change that implements that task. One change implements 
 
 - [x] 020.1 Extend S3M parser mapping and tracker effect constants — map `I`, `K`, `L`, `Q`, `R`, `U` and supported `S` sub-commands, keep unsupported warnings; parser effect tests pass.
 - [x] 020.2 Implement S3M `Ixy` tremor and `Qxy` retrigger — tick phase gating, restart rules, volume-change table, retrigger events; sequencer tests pass.
-- [ ] 020.3 Implement S3M `Rxy` tremolo and `Uxy` fine vibrato — scaling formulas, waveform/position state, automation points; sequencer tests pass.
+- [x] 020.3 Implement S3M `Rxy` tremolo and `Uxy` fine vibrato — scaling formulas, waveform/position state, automation points; sequencer tests pass.
 - [ ] 020.4 Add the `effects_extended.s3m` fixture and CLI coverage — plan/convert of extended effects and unsupported-command warning; CLI tests pass.
 - [ ] 020.5 Update `README.md` and `README-PT.md` for extended S3M effects and remaining unsupported commands — English/Portuguese sections match.

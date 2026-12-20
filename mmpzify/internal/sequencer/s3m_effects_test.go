@@ -125,6 +125,192 @@ func TestS3MRetriggerTable(t *testing.T) {
 	}
 }
 
+func TestS3MTremoloScale(t *testing.T) {
+	project := eventProject()
+	project.Format = tracker.FormatS3M
+	project.Patterns[0].Cells[0] = tracker.Cell{
+		Note: 428, Instrument: 1, Volume: 32, VolumeSet: true,
+		Effect: tracker.EffectS3MTremolo, Param: 0x11,
+	}
+	project.Patterns[0].Cells[1] = tracker.Cell{Note: 428, Instrument: 1}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	if len(plan.Automation) != 1 || len(plan.Automation[0].Amp) != 6 {
+		t.Fatalf("automation = %+v, want six amp points", plan.Automation)
+	}
+	wantTicks := []int{0, 2, 4, 6, 8, 10}
+	wantVolume := []int{32, 35, 37, 39, 39, 39}
+	for i := range wantTicks {
+		point := plan.Automation[0].Amp[i]
+		if point.Tick != wantTicks[i] || point.Prog != 1 || point.Value != ampValue(wantVolume[i]) {
+			t.Fatalf("amp[%d] = %+v, want tick %d value %v prog 1", i, point, wantTicks[i], ampValue(wantVolume[i]))
+		}
+	}
+	events := plan.Channels[0].Events
+	if events[len(events)-1].Kind != tracker.EventNoteOn || events[len(events)-1].Volume != 32 {
+		t.Fatalf("next note = %+v, want unchanged channel volume 32", events[len(events)-1])
+	}
+
+	ramp := eventProject()
+	ramp.Format = tracker.FormatS3M
+	ramp.Patterns[0].Cells[0] = tracker.Cell{
+		Note: 428, Instrument: 1, Volume: 32, VolumeSet: true,
+		Effect: 0xE, Param: 0x71,
+	}
+	ramp.Patterns[0].Cells[1] = tracker.Cell{Effect: tracker.EffectS3MTremolo, Param: 0x11}
+	plan, _ = Build(ramp, Options{})
+	points := make(map[int]tracker.AutomationPoint)
+	for _, curve := range plan.Automation {
+		for _, point := range curve.Amp {
+			points[point.Tick] = point
+		}
+	}
+	for tick, volume := range map[int]int{12: 32, 14: 31, 16: 30} {
+		point, ok := points[tick]
+		if !ok || point.Prog != 1 || point.Value != ampValue(volume) {
+			t.Fatalf("ramp amp at tick %d = %+v, want volume %d", tick, point, volume)
+		}
+	}
+}
+
+func TestS3MFineVibratoScale(t *testing.T) {
+	project := eventProject()
+	project.Format = tracker.FormatS3M
+	project.Patterns[0].Cells[0] = tracker.Cell{
+		Note: 428, Instrument: 1, Effect: tracker.EffectS3MFineVibrato, Param: 0x48,
+	}
+	project.Patterns[0].Cells[1] = tracker.Cell{Effect: tracker.EffectS3MFineVibrato, Param: 0x48}
+	plan, diagnostics := Build(project, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	events := plan.Channels[0].Events
+	if len(events) != 1 || events[0].Kind != tracker.EventNoteOn {
+		t.Fatalf("events = %+v, want one note", events)
+	}
+	points := events[0].DetunePoints
+	wantPeriods := []int{428, 434, 439, 442, 443, 442, 428, 439, 434, 428, 422, 417}
+	if len(points) != len(wantPeriods) {
+		t.Fatalf("DetunePoints = %+v, want %d points", points, len(wantPeriods))
+	}
+	for i, period := range wantPeriods {
+		wantTick := i * 2
+		wantValue := detuneForPeriod(period, events[0].Key)
+		if points[i].Tick != wantTick || points[i].Prog != 1 || math.Abs(points[i].Value-wantValue) > 1e-9 {
+			t.Fatalf("point %d = %+v, want tick %d value %v prog 1", i, points[i], wantTick, wantValue)
+		}
+	}
+
+	ramp := eventProject()
+	ramp.Format = tracker.FormatS3M
+	ramp.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0xE, Param: 0x41}
+	ramp.Patterns[0].Cells[1] = tracker.Cell{Effect: tracker.EffectS3MFineVibrato, Param: 0x48}
+	plan, _ = Build(ramp, Options{})
+	events = plan.Channels[0].Events
+	found := false
+	for _, point := range events[0].DetunePoints {
+		if point.Tick == 14 {
+			found = true
+			if point.Prog != 1 || math.Abs(point.Value-detuneForPeriod(426, events[0].Key)) > 1e-9 {
+				t.Fatalf("ramp point tick 14 = %+v, want period 426 detune", point)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("DetunePoints = %+v, missing ramp tick 14", events[0].DetunePoints)
+	}
+}
+
+func TestS3MZeroParameters(t *testing.T) {
+	build := func(cell tracker.Cell) (*tracker.Plan, []tracker.Event) {
+		t.Helper()
+		project := eventProject()
+		project.Format = tracker.FormatS3M
+		project.Patterns[0].Cells[0] = cell
+		plan, diagnostics := Build(project, Options{})
+		if hasError(diagnostics) {
+			t.Fatalf("diagnostics = %v, want no error", diagnostics)
+		}
+		return plan, plan.Channels[0].Events
+	}
+
+	plan, events := build(tracker.Cell{Note: 428, Instrument: 1, Effect: tracker.EffectS3MRetrigger})
+	if len(events) != 1 {
+		t.Fatalf("Q00 events = %+v, want one note", events)
+	}
+
+	plan, events = build(tracker.Cell{Note: 428, Instrument: 1, Effect: tracker.EffectS3MTremolo})
+	if len(plan.Automation) != 0 || len(events) != 1 {
+		t.Fatalf("R00 automation=%+v events=%+v, want no automation", plan.Automation, events)
+	}
+
+	plan, events = build(tracker.Cell{Note: 428, Instrument: 1, Effect: tracker.EffectS3MFineVibrato})
+	if len(events) != 1 || events[0].DetunePoints != nil {
+		t.Fatalf("U00 events = %+v, want note without detune points", events)
+	}
+
+	plan, events = build(tracker.Cell{Note: 428, Instrument: 1, Effect: tracker.EffectS3MTremor, Param: 0x00})
+	if len(plan.Automation) != 1 || len(plan.Automation[0].Amp) != 6 {
+		t.Fatalf("I00 automation = %+v, want six amp points", plan.Automation)
+	}
+	want := []int{0, 64, 0, 64, 0, 64}
+	for i, point := range plan.Automation[0].Amp {
+		if point.Tick != i*2 || point.Prog != 0 || point.Value != ampValue(want[i]) {
+			t.Fatalf("I00 amp[%d] = %+v, want tick %d value %v", i, point, i*2, ampValue(want[i]))
+		}
+	}
+}
+
+func TestS3MSpecialEffectsRouting(t *testing.T) {
+	state := channelState{noteActive: true, period: 428, effectMemory: map[string]int{}}
+	if _, diagnostics := dispatchPitch(&state, 0xE, 0x30, 6, 0, 0, 0, 0); len(diagnostics) != 0 || state.glissando {
+		t.Fatalf("E30 glissando=%v diagnostics=%+v, want false/none", state.glissando, diagnostics)
+	}
+	if _, diagnostics := dispatchPitch(&state, 0xE, 0x31, 6, 0, 0, 0, 0); len(diagnostics) != 0 || !state.glissando {
+		t.Fatalf("E31 glissando=%v diagnostics=%+v, want true/none", state.glissando, diagnostics)
+	}
+	if _, _ = dispatchPitch(&state, 0xE, 0x42, 6, 0, 0, 0, 0); state.vibratoWaveform != 2 {
+		t.Fatalf("E42 vibratoWaveform = %d, want 2", state.vibratoWaveform)
+	}
+	if _, _ = dispatchPitch(&state, 0xE, 0x71, 6, 0, 0, 0, 0); state.tremoloWaveform != 1 {
+		t.Fatalf("E71 tremoloWaveform = %d, want 1", state.tremoloWaveform)
+	}
+
+	panProject := eventProject()
+	panProject.Format = tracker.FormatS3M
+	panProject.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0xE, Param: 0x8F}
+	plan, diagnostics := Build(panProject, Options{})
+	if hasError(diagnostics) || plan.Channels[0].Events[0].Pan != 100 {
+		t.Fatalf("E8F events = %+v diagnostics = %v, want note pan 100", plan.Channels[0].Events, diagnostics)
+	}
+
+	cutProject := eventProject()
+	cutProject.Format = tracker.FormatS3M
+	cutProject.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0xE, Param: 0xC2}
+	plan, diagnostics = Build(cutProject, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	note := plan.Channels[0].Events[0]
+	if !note.Cut || note.CutTick != 4 || note.Duration != 4 {
+		t.Fatalf("EC2 note = %+v, want cut at tick 4 duration 4", note)
+	}
+
+	delayProject := eventProject()
+	delayProject.Format = tracker.FormatS3M
+	delayProject.Patterns[0].Cells[0] = tracker.Cell{Note: 428, Instrument: 1, Effect: 0xE, Param: 0xD2}
+	plan, diagnostics = Build(delayProject, Options{})
+	if hasError(diagnostics) {
+		t.Fatalf("diagnostics = %v, want no error", diagnostics)
+	}
+	note = plan.Channels[0].Events[0]
+	if note.Tick != 4 {
+		t.Fatalf("ED2 note = %+v, want note at tick 4", note)
+	}
+}
+
 func TestS3MRetriggerTicks(t *testing.T) {
 	project := eventProject()
 	project.Format = tracker.FormatS3M
