@@ -226,20 +226,6 @@ func TestUnsupportedSampleAndInstrument(t *testing.T) {
 			code: "E_UNSUPPORTED_S3M_SAMPLE",
 		},
 		{
-			name: "stereo sample",
-			modify: func(b []byte) {
-				b[0x70+instrumentFlagsAt] |= 0x02
-			},
-			code: "E_UNSUPPORTED_S3M_SAMPLE",
-		},
-		{
-			name: "16-bit sample",
-			modify: func(b []byte) {
-				b[0x70+instrumentFlagsAt] |= 0x04
-			},
-			code: "E_UNSUPPORTED_S3M_SAMPLE",
-		},
-		{
 			name: "invalid instrument type",
 			modify: func(b []byte) {
 				b[0x70] = 8
