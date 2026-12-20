@@ -250,6 +250,6 @@ Check a box only in the change that implements that task. One change implements 
 - [x] 018.1 Extend variant identity and naming with filter/mutation keys — model fields, sort/dedup keys, WAV/track suffixes, and legacy output unchanged; layout tests pass.
 - [x] 018.2 Implement `E0x` filtered sample variants — filter state, deterministic low-pass, variant selection at notes, warning retirement, and filter tests pass.
 - [x] 018.3 Implement loop-preserving `9xx` offsets — frame conversion, concat tail+loop variant, past-loop-end disable warning, filter ordering; offset tests pass.
-- [ ] 018.4 Implement `EFx` invert-loop working snapshots — funk table/accumulator, cursor complement, shared mutation, snapshot-at-note, no-loop and variant-limit behavior; EFx tests pass.
+- [x] 018.4 Implement `EFx` invert-loop working snapshots — funk table/accumulator, cursor complement, shared mutation, snapshot-at-note, no-loop and variant-limit behavior; EFx tests pass.
 - [ ] 018.5 Add `effects_filter_loop.mod` and end-to-end convert coverage — CLI filter/EFx/loop-offset tests pass and the LMMS checkpoint confirms variants.
 - [ ] 018.6 Update `README.md` and `README-PT.md` for filter, invert-loop, and loop-offset emulation — English/Portuguese sections match and record the note-trigger approximation.

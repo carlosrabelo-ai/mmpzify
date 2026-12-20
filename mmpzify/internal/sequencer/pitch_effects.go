@@ -16,7 +16,6 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 	if speed <= 0 {
 		speed = defaultSpeed
 	}
-	context := diag.Context{Pattern: pattern, Row: row, Channel: channel}
 	if effect == 0xE {
 		switch param >> 4 {
 		case 0x0:
@@ -35,10 +34,8 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 			state.tremoloWaveform = selectWaveform(param & 0x0F)
 			return nil, nil
 		case 0xF:
-			return nil, []diag.Diagnostic{{
-				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
-				Message: "EFx invert loop is not supported", Context: context,
-			}}
+			state.efxSpeed = param & 0x0F
+			return nil, nil
 		}
 	}
 	if !state.noteActive || state.period == 0 {

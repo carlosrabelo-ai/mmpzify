@@ -39,6 +39,9 @@ type channelState struct {
 	vibratoWaveform int
 	tremoloWaveform int
 	filterEnabled   bool
+	efxSpeed        int
+	efxAccumulator  int
+	efxCursor       int
 }
 
 func newChannelState(index int) channelState {

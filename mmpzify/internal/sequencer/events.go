@@ -34,7 +34,11 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 		noteIndexes[i] = -1
 	}
 
-	var diagnostics []diag.Diagnostic
+	efxTimeline := simulateEFx(project, played)
+	diagnostics := append([]diag.Diagnostic(nil), efxTimeline.diagnostics...)
+	frozenEFx := make(map[int]bool)
+	frozenEFxGen := make(map[int]int)
+	latestMutation := make(map[int]int)
 	var pairs []tracker.Pair
 	for _, row := range played {
 		if row.Order < 0 || row.Order >= len(project.Orders) {
@@ -167,11 +171,29 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					if ok {
 						event.Offset = 0
 						event.Filtered = state.filterEnabled
+						event.Mutation = 0
+						desiredGen := efxTimeline.generationAt(event.Sample, event.Tick)
+						if frozenEFx[event.Sample] {
+							desiredGen = frozenEFxGen[event.Sample]
+						}
 						baseSample := project.Samples[event.Sample]
 						hasVariant := false
+						if desiredGen > 0 {
+							baseSample = efxTimeline.snapshot(project.Samples[event.Sample], event.Sample, desiredGen)
+							event.Mutation = desiredGen
+							hasVariant = true
+						}
 						if offsetVariant != nil {
-							baseSample = *offsetVariant
 							event.Offset = offsetBytes
+							if desiredGen > 0 {
+								if offsetSnapshot, _ := sampleOffsetVariant(&baseSample, offsetBytes); offsetSnapshot != nil {
+									baseSample = *offsetSnapshot
+								} else {
+									baseSample = *offsetVariant
+								}
+							} else {
+								baseSample = *offsetVariant
+							}
 							hasVariant = true
 						}
 						if event.Filtered {
@@ -179,22 +201,61 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 							hasVariant = true
 						}
 						if hasVariant {
-							if added, limited := variants.addVariant(channel, event.Sample, event.Offset, event.Filtered, 0, &baseSample); !added && limited {
+							if added, limited := variants.addVariant(channel, event.Sample, event.Offset, event.Filtered, event.Mutation, &baseSample); !added && limited {
 								message := fmt.Sprintf("sample %d offset %d ignored (limit %d)", event.Sample, event.Offset, variants.limit)
-								if event.Filtered {
-									message = fmt.Sprintf("sample %d filtered variant ignored (limit %d)", event.Sample, variants.limit)
+								if event.Mutation > 0 {
+									message = fmt.Sprintf("sample %d mutation snapshot %d ignored (limit %d)", event.Sample, desiredGen, variants.limit)
+									latest := latestMutation[event.Sample]
+									event.Mutation = latest
+									baseSample = efxTimeline.snapshot(project.Samples[event.Sample], event.Sample, latest)
 									if event.Offset > 0 && offsetVariant != nil {
-										if addedUnfiltered, _ := variants.addVariant(channel, event.Sample, event.Offset, false, 0, offsetVariant); addedUnfiltered {
-											event.Filtered = false
+										if resliced, _ := sampleOffsetVariant(&baseSample, event.Offset); resliced != nil {
+											baseSample = *resliced
 										} else {
 											event.Offset = 0
-											event.Filtered = false
 										}
-									} else {
-										event.Filtered = false
+									}
+									if event.Filtered {
+										baseSample = filterSample(baseSample)
+									}
+									if addedFallback, limitedFallback := variants.addVariant(channel, event.Sample, event.Offset, event.Filtered, event.Mutation, &baseSample); !addedFallback && limitedFallback {
+										if event.Filtered {
+											event.Filtered = false
+											baseSample = efxTimeline.snapshot(project.Samples[event.Sample], event.Sample, latest)
+											if event.Offset > 0 && offsetVariant != nil {
+												if resliced, _ := sampleOffsetVariant(&baseSample, event.Offset); resliced != nil {
+													baseSample = *resliced
+												} else {
+													event.Offset = 0
+												}
+											}
+											if added2, limited2 := variants.addVariant(channel, event.Sample, event.Offset, false, event.Mutation, &baseSample); !added2 && limited2 {
+												event.Offset = 0
+												event.Mutation = 0
+												baseSample = project.Samples[event.Sample]
+											}
+										} else {
+											event.Offset = 0
+											event.Mutation = 0
+											baseSample = project.Samples[event.Sample]
+										}
+									}
+									frozenEFx[event.Sample] = true
+									frozenEFxGen[event.Sample] = latest
+								} else if event.Filtered {
+									message = fmt.Sprintf("sample %d filtered variant ignored (limit %d)", event.Sample, variants.limit)
+									event.Filtered = false
+									baseSample = project.Samples[event.Sample]
+									if offsetVariant != nil {
+										baseSample = *offsetVariant
+									}
+									if addedUnfiltered, limitedUnfiltered := variants.addVariant(channel, event.Sample, event.Offset, false, 0, &baseSample); !addedUnfiltered && limitedUnfiltered {
+										event.Offset = 0
+										baseSample = project.Samples[event.Sample]
 									}
 								} else {
 									event.Offset = 0
+									baseSample = project.Samples[event.Sample]
 								}
 								diagnostics = append(diagnostics, diag.Diagnostic{
 									Code:     "W_SAMPLE_VARIANT_LIMIT",
@@ -202,6 +263,8 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 									Message:  message,
 									Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel, Sample: event.Sample},
 								})
+							} else if event.Mutation > latestMutation[event.Sample] {
+								latestMutation[event.Sample] = event.Mutation
 							}
 						}
 						channels[channel].Events = append(channels[channel].Events, event)

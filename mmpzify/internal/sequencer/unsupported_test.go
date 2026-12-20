@@ -53,18 +53,13 @@ func TestE4xOtherWaveformNoWarning(t *testing.T) {
 	}
 }
 
-func TestEFxWarning(t *testing.T) {
+func TestEFxNoLongerWarns(t *testing.T) {
 	state := unsupportedProject()
-	_, diagnostics := dispatchPitch(state, 0xE, 0xF0, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_EFFECT_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want W_EFFECT_UNSUPPORTED", diagnostics)
+	_, diagnostics := dispatchPitch(state, 0xE, 0xF4, 6, 0, 0, 0, 0)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v, want none for EFx", diagnostics)
 	}
-}
-
-func TestUnsupportedWarningEvenWhenInactive(t *testing.T) {
-	state := &channelState{effectMemory: map[string]int{}}
-	_, diagnostics := dispatchPitch(state, 0xE, 0xF0, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_EFFECT_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want warning even without active note", diagnostics)
+	if state.efxSpeed != 4 {
+		t.Fatalf("efxSpeed = %d, want 4", state.efxSpeed)
 	}
 }
