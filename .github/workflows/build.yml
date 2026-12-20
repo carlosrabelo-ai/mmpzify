@@ -1,10 +1,10 @@
-name: Build binaries
+name: Build and release binaries
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,3 +39,24 @@ jobs:
         with:
           name: mmpzify-windows-amd64
           path: dist/mmpzify-windows-amd64.exe
+
+      - name: Read version
+        id: version
+        run: echo "version=$(./bin/mmpzify --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v${VERSION}"
+          assets=(dist/mmpzify-linux-amd64 dist/mmpzify-windows-amd64.exe)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "mmpzify ${tag}" \
+              --generate-notes \
+              --latest
+          fi

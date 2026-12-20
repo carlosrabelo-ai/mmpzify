@@ -31,7 +31,7 @@ make quality
 
 `make build` gera os dois executáveis: Linux amd64 em `bin/mmpzify` e Windows amd64 em `bin/mmpzify.exe`. `make build-linux` e `make build-windows` geram cada alvo individualmente. `make install` instala `bin/mmpzify` em `~/.local/bin`, e `make uninstall` remove o binário instalado.
 
-O workflow **Build binaries** do GitHub Actions pode ser disparado manualmente na aba Actions (`workflow_dispatch`) e publica os artefatos `mmpzify-linux-amd64` e `mmpzify-windows-amd64`.
+O workflow **Build and release binaries** do GitHub Actions pode ser disparado manualmente na aba Actions (`workflow_dispatch`), publica os artefatos `mmpzify-linux-amd64` e `mmpzify-windows-amd64` e cria ou atualiza o GitHub release `v<version>` com os dois executáveis.
 
 ## Entradas Suportadas e Limitações
 
