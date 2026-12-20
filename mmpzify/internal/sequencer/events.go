@@ -578,12 +578,3 @@ func appendPair(pairs []tracker.Pair, pair tracker.Pair) []tracker.Pair {
 	}
 	return append(pairs, pair)
 }
-
-func hasError(diagnostics []diag.Diagnostic) bool {
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Severity == diag.Error {
-			return true
-		}
-	}
-	return false
-}

@@ -29,7 +29,7 @@ type loopState struct {
 }
 
 func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.Diagnostic) {
-	if project == nil || project.SongLength == 0 {
+	if project == nil || project.Channels < 0 || project.SongLength == 0 {
 		return nil, nil
 	}
 
@@ -60,7 +60,7 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 			})
 			return played, diagnostics
 		}
-		if orderIndex >= project.SongLength {
+		if orderIndex >= project.SongLength || orderIndex >= len(project.Orders) {
 			return played, diagnostics
 		}
 		if orderIndex != lastOrder {
@@ -86,7 +86,7 @@ func simulateOrder(project *tracker.Project, opts Options) ([]playedRow, []diag.
 			orderIndex++
 			row = 0
 			continue
-		case patternIndex >= len(project.Patterns):
+		case patternIndex < 0 || patternIndex >= len(project.Patterns):
 			diagnostics = append(diagnostics, diag.Diagnostic{
 				Code:     "W_ORDER_OOB",
 				Severity: diag.Warning,

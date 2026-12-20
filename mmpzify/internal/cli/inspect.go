@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/mod"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
 )
@@ -134,25 +133,4 @@ func printInspect(w io.Writer, path string, project *tracker.Project) {
 		fmt.Fprintf(w, "  S%02d name=%q length=%d volume=%d finetune=%d loop=%d+%d sha256=%s\n",
 			i, sample.Name, sample.Length, sample.Volume, sample.Finetune, loopStart, loopLength, sample.SHA256)
 	}
-}
-
-func printDiagnostics(w io.Writer, diagnostics []diag.Diagnostic) {
-	for _, diagnostic := range diagnostics {
-		fmt.Fprintf(w, "mmpzify: %s: %s\n", diagnostic.Code, diagnostic.Message)
-	}
-}
-
-func exitCodeForDiagnostics(diagnostics []diag.Diagnostic) int {
-	for _, diagnostic := range diagnostics {
-		switch diagnostic.Code {
-		case "E_INPUT_TOO_LARGE", "E_ROW_LIMIT", "E_XML_TOO_LARGE":
-			return 7
-		}
-	}
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Severity == diag.Error {
-			return 4
-		}
-	}
-	return 0
 }

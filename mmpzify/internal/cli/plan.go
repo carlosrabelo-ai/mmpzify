@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/carlosrabelo/mmpzify/mmpzify/internal/diag"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/mod"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/sequencer"
 	"github.com/carlosrabelo/mmpzify/mmpzify/internal/tracker"
@@ -133,14 +132,6 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 
 	printPlan(stdout, path, project, plan)
 	return 0
-}
-
-func promoteStrictWarnings(diagnostics []diag.Diagnostic) {
-	for i := range diagnostics {
-		if diagnostics[i].Severity == diag.Warning {
-			diagnostics[i].Severity = diag.Error
-		}
-	}
 }
 
 func newPlanJSON(project *tracker.Project, plan *tracker.Plan) planJSON {

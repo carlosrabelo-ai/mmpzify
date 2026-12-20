@@ -41,6 +41,13 @@ func Export(plan *tracker.Plan, opts ExportOptions) error {
 	if opts.SourceName == "" {
 		opts.SourceName = strings.TrimSuffix(filepath.Base(opts.OutputPath), filepath.Ext(opts.OutputPath))
 	}
+	if !opts.Overwrite {
+		if _, err := os.Stat(opts.OutputPath); err == nil {
+			return fmt.Errorf("%w: output %s already exists", ErrOutputExists, opts.OutputPath)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	tracks, _ := buildTracks(plan)
 	if _, err := validateNoteTracks(plan, tracks); err != nil {
 		return err

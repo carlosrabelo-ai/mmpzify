@@ -82,6 +82,9 @@ func Build(project *tracker.Project, opts Options) (*tracker.Plan, []diag.Diagno
 	if project == nil {
 		return &tracker.Plan{}, nil
 	}
+	if project.Channels <= 0 {
+		return &tracker.Plan{Project: project}, nil
+	}
 
 	played, diagnostics := simulateOrder(project, opts)
 	if hasError(diagnostics) {
@@ -104,4 +107,13 @@ func Build(project *tracker.Project, opts Options) (*tracker.Plan, []diag.Diagno
 		TotalTicks: total,
 		UsedPairs:  pairs,
 	}, diagnostics
+}
+
+func hasError(diagnostics []diag.Diagnostic) bool {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == diag.Error {
+			return true
+		}
+	}
+	return false
 }

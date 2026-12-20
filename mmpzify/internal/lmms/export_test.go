@@ -1,6 +1,7 @@
 package lmms
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -16,5 +17,19 @@ func TestExportRequiresOutputPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ok.mmp")
 	if err := Export(plan, ExportOptions{OutputPath: path, Interp: 1}); err != nil {
 		t.Fatalf("Export(valid) error = %v", err)
+	}
+}
+
+func TestExportOutputExistsRequiresOverwrite(t *testing.T) {
+	plan := &tracker.Plan{Project: &tracker.Project{Channels: 1}}
+	path := filepath.Join(t.TempDir(), "existing.mmp")
+	if err := Export(plan, ExportOptions{OutputPath: path, Interp: 1}); err != nil {
+		t.Fatalf("Export(first) error = %v", err)
+	}
+	if err := Export(plan, ExportOptions{OutputPath: path, Interp: 1}); !errors.Is(err, ErrOutputExists) {
+		t.Fatalf("Export(second) error = %v, want ErrOutputExists", err)
+	}
+	if err := Export(plan, ExportOptions{OutputPath: path, Interp: 1, Overwrite: true}); err != nil {
+		t.Fatalf("Export(overwrite) error = %v", err)
 	}
 }
