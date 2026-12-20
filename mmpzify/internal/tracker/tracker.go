@@ -13,6 +13,13 @@ const (
 	MaxDetuning     = 60.0
 )
 
+const (
+	EffectS3MTremor      = 0x11
+	EffectS3MRetrigger   = 0x12
+	EffectS3MTremolo     = 0x13
+	EffectS3MFineVibrato = 0x14
+)
+
 // Project is the parsed tracker module.
 type Project struct {
 	Format       Format

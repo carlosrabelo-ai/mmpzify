@@ -250,7 +250,7 @@ func TestEffectMapping(t *testing.T) {
 		{0x18, 0x80, 0x8, 0xFF},
 		{0x01, 0x00, 0, 0},
 		{0x01, 0x20, 0, 0},
-		{0x09, 0x07, 0, 0},
+		{0x0D, 0x07, 0, 0},
 	}
 	rows := make([][]byte, 0, len(cases))
 	for _, tt := range cases {
@@ -356,7 +356,7 @@ func unreachablePatternFixture(t *testing.T) []byte {
 		cellBytes(0, 0x4C, 1, 0, 0, 0, 0x20),
 		cellBytes(0, 0x40, 2, 0, 0, 0, 0x20),
 		cellBytes(0, 0, 0, 0x50, 0, 0, 0x40),
-		cellBytes(0, 0, 0, 0, 0x09, 0x01, 0x80),
+		cellBytes(0, 0, 0, 0, 0x0D, 0x01, 0x80),
 	)
 	return appendSecondPattern(t, packed)
 }
@@ -407,7 +407,7 @@ func TestS3MWarnings(t *testing.T) {
 		cellBytes(0, 0x4C, 1, 0, 0, 0, 0x20),
 		cellBytes(0, 0x40, 2, 0, 0, 0, 0x20),
 		cellBytes(0, 0, 0, 0x50, 0, 0, 0x40),
-		cellBytes(0, 0, 0, 0, 0x09, 0x01, 0x80),
+		cellBytes(0, 0, 0, 0, 0x0D, 0x01, 0x80),
 	)
 	data := patternFixture(t, packed)
 	project, diagnostics, err := ParseBytes(data, "warnings.s3m", Options{})

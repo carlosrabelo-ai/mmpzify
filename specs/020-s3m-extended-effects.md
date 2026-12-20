@@ -1,6 +1,6 @@
 # 020 — Extended S3M effects
 
-- Status: `specified`
+- Status: `implementing`
 - Depends on: `015`, `017`, `018`, `019`
 
 ## Goal
@@ -204,7 +204,7 @@ make build
 
 Check a box only in the change that implements that task. One change implements one task and stops. Set this spec to `done` in [INDEX.md](INDEX.md) only when every box is checked. Prefer one git commit per task. Keep each task atomic — do not join independent deliverables with "and".
 
-- [ ] 020.1 Extend S3M parser mapping and tracker effect constants — map `I`, `K`, `L`, `Q`, `R`, `U` and supported `S` sub-commands, keep unsupported warnings; parser effect tests pass.
+- [x] 020.1 Extend S3M parser mapping and tracker effect constants — map `I`, `K`, `L`, `Q`, `R`, `U` and supported `S` sub-commands, keep unsupported warnings; parser effect tests pass.
 - [ ] 020.2 Implement S3M `Ixy` tremor and `Qxy` retrigger — tick phase gating, restart rules, volume-change table, retrigger events; sequencer tests pass.
 - [ ] 020.3 Implement S3M `Rxy` tremolo and `Uxy` fine vibrato — scaling formulas, waveform/position state, automation points; sequencer tests pass.
 - [ ] 020.4 Add the `effects_extended.s3m` fixture and CLI coverage — plan/convert of extended effects and unsupported-command warning; CLI tests pass.

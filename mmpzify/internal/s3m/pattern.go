@@ -194,6 +194,9 @@ func decodePattern(data []byte, start, end, patternIndex, instrumentCount int, c
 				// A00 is a documented no-op.
 			} else if !supported {
 				message := fmt.Sprintf("S3M effect %02X is not supported", command)
+				if command == 0x13 {
+					message = fmt.Sprintf("S3M effect S%02X is not supported", info)
+				}
 				ctx := context
 				ctx.ByteOffset = commandOffset
 				ctx.Effect = int(command)
@@ -245,12 +248,51 @@ func mapCommand(command, info int) (effect, param int, supported, ignore bool) {
 		return 0x3, info, true, false
 	case 0x08:
 		return 0x4, info, true, false
+	case 0x09:
+		return tracker.EffectS3MTremor, info, true, false
 	case 0x0A:
 		return 0x0, info, true, false
+	case 0x0B:
+		return 0x6, info, true, false
+	case 0x0C:
+		return 0x5, info, true, false
 	case 0x0F:
 		return 0x9, info, true, false
+	case 0x11:
+		return tracker.EffectS3MRetrigger, info, true, false
+	case 0x12:
+		return tracker.EffectS3MTremolo, info, true, false
+	case 0x13:
+		x := info & 0x0F
+		switch info >> 4 {
+		case 0x1:
+			if x != 0 {
+				return 0xE, 0x31, true, false
+			}
+			return 0xE, 0x30, true, false
+		case 0x3:
+			return 0xE, 0x40 | (x & 0x03), true, false
+		case 0x4:
+			return 0xE, 0x70 | (x & 0x03), true, false
+		case 0x8:
+			return 0xE, 0x80 | x, true, false
+		case 0xC:
+			if x == 0 {
+				return 0, 0, true, true
+			}
+			return 0xE, 0xC0 | x, true, false
+		case 0xD:
+			if x == 0 {
+				return 0, 0, true, true
+			}
+			return 0xE, 0xD0 | x, true, false
+		default:
+			return 0, 0, false, false
+		}
 	case 0x14:
 		return 0xF, info, true, false
+	case 0x15:
+		return tracker.EffectS3MFineVibrato, info, true, false
 	case 0x18:
 		pan := info * 2
 		if pan > 255 {
