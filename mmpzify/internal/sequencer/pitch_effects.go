@@ -20,10 +20,8 @@ func dispatchPitch(state *channelState, effect, param, speed, cellPeriod, patter
 	if effect == 0xE {
 		switch param >> 4 {
 		case 0x0:
-			return nil, []diag.Diagnostic{{
-				Code: "W_EFFECT_UNSUPPORTED", Severity: diag.Warning,
-				Message: "E0x filter is not supported", Context: context,
-			}}
+			state.filterEnabled = param&0x0F == 0
+			return nil, nil
 		case 0x3:
 			state.glissando = param&0x0F != 0
 			if !state.glissando {

@@ -92,6 +92,9 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 			if cell.Effect == 0xE && cell.Param>>4 == 0x8 {
 				state.pan = e8xPan(cell.Param & 0x0F)
 			}
+			if cell.Effect == 0xE && cell.Param>>4 == 0x0 {
+				state.filterEnabled = cell.Param&0x0F == 0
+			}
 
 			speed := row.Speed
 			if speed <= 0 {
@@ -105,7 +108,8 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 			madeNote := false
 			dropOffsetNote := false
 			dropDelayNote := false
-			noteOffset := 0
+			var offsetVariant *tracker.Sample
+			offsetBytes := 0
 			noteTick := row.Tick
 			if cell.Effect == 0xE && cell.Param>>4 == 0xD {
 				delay := cell.Param & 0x0F
@@ -135,20 +139,13 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 						sampleIndex = state.sample
 					}
 					if sampleIndex > 0 && sampleIndex < len(project.Samples) {
-						offsetBytes := sampleOffsetBytes(cell.Param)
+						offsetBytes = sampleOffsetBytes(cell.Param)
 						variant, offsetDiagnostics := sampleOffsetVariant(&project.Samples[sampleIndex], offsetBytes)
 						diagnostics = append(diagnostics, offsetDiagnostics...)
 						if variant == nil {
 							dropOffsetNote = true
-						} else if ok, limited := variants.addVariant(channel, sampleIndex, offsetBytes, false, 0, variant); ok {
-							noteOffset = offsetBytes
-						} else if limited {
-							diagnostics = append(diagnostics, diag.Diagnostic{
-								Code:     "W_SAMPLE_VARIANT_LIMIT",
-								Severity: diag.Warning,
-								Message:  fmt.Sprintf("sample %d offset %d ignored (limit %d)", sampleIndex, offsetBytes, variants.limit),
-								Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel, Sample: sampleIndex},
-							})
+						} else {
+							offsetVariant = variant
 						}
 					}
 				}
@@ -168,7 +165,45 @@ func buildEvents(project *tracker.Project, played []playedRow, total int, opts O
 					event, ok, noteDiagnostics := makeNoteEvent(project, state, cell.Instrument, notePeriod, noteTick, patternIndex, row.Row)
 					diagnostics = append(diagnostics, noteDiagnostics...)
 					if ok {
-						event.Offset = noteOffset
+						event.Offset = 0
+						event.Filtered = state.filterEnabled
+						baseSample := project.Samples[event.Sample]
+						hasVariant := false
+						if offsetVariant != nil {
+							baseSample = *offsetVariant
+							event.Offset = offsetBytes
+							hasVariant = true
+						}
+						if event.Filtered {
+							baseSample = filterSample(baseSample)
+							hasVariant = true
+						}
+						if hasVariant {
+							if added, limited := variants.addVariant(channel, event.Sample, event.Offset, event.Filtered, 0, &baseSample); !added && limited {
+								message := fmt.Sprintf("sample %d offset %d ignored (limit %d)", event.Sample, event.Offset, variants.limit)
+								if event.Filtered {
+									message = fmt.Sprintf("sample %d filtered variant ignored (limit %d)", event.Sample, variants.limit)
+									if event.Offset > 0 && offsetVariant != nil {
+										if addedUnfiltered, _ := variants.addVariant(channel, event.Sample, event.Offset, false, 0, offsetVariant); addedUnfiltered {
+											event.Filtered = false
+										} else {
+											event.Offset = 0
+											event.Filtered = false
+										}
+									} else {
+										event.Filtered = false
+									}
+								} else {
+									event.Offset = 0
+								}
+								diagnostics = append(diagnostics, diag.Diagnostic{
+									Code:     "W_SAMPLE_VARIANT_LIMIT",
+									Severity: diag.Warning,
+									Message:  message,
+									Context:  diag.Context{Pattern: patternIndex, Row: row.Row, Channel: channel, Sample: event.Sample},
+								})
+							}
+						}
 						channels[channel].Events = append(channels[channel].Events, event)
 						noteIndexes[channel] = len(channels[channel].Events) - 1
 						pairs = appendPair(pairs, tracker.Pair{
@@ -401,6 +436,7 @@ func makeNoteEvent(project *tracker.Project, state *channelState, sample, period
 		Channel:       state.index,
 		Sample:        sample,
 		Offset:        0,
+		Filtered:      state.filterEnabled,
 		Period:        period,
 		Key:           key,
 		Detune:        detune,

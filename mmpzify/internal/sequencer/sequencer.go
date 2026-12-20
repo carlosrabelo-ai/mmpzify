@@ -38,6 +38,7 @@ type channelState struct {
 	slidePeriod     int
 	vibratoWaveform int
 	tremoloWaveform int
+	filterEnabled   bool
 }
 
 func newChannelState(index int) channelState {

@@ -10,11 +10,14 @@ func unsupportedProject() *channelState {
 	}
 }
 
-func TestE0xWarning(t *testing.T) {
+func TestE0xNoLongerWarns(t *testing.T) {
 	state := unsupportedProject()
 	_, diagnostics := dispatchPitch(state, 0xE, 0x00, 6, 0, 0, 0, 0)
-	if len(diagnostics) != 1 || diagnostics[0].Code != "W_EFFECT_UNSUPPORTED" {
-		t.Fatalf("diagnostics = %+v, want W_EFFECT_UNSUPPORTED", diagnostics)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v, want none for E0x", diagnostics)
+	}
+	if !state.filterEnabled {
+		t.Fatal("filterEnabled = false, want true after E00")
 	}
 }
 
@@ -60,7 +63,7 @@ func TestEFxWarning(t *testing.T) {
 
 func TestUnsupportedWarningEvenWhenInactive(t *testing.T) {
 	state := &channelState{effectMemory: map[string]int{}}
-	_, diagnostics := dispatchPitch(state, 0xE, 0x00, 6, 0, 0, 0, 0)
+	_, diagnostics := dispatchPitch(state, 0xE, 0xF0, 6, 0, 0, 0, 0)
 	if len(diagnostics) != 1 || diagnostics[0].Code != "W_EFFECT_UNSUPPORTED" {
 		t.Fatalf("diagnostics = %+v, want warning even without active note", diagnostics)
 	}
