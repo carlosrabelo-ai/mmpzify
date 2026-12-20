@@ -8,6 +8,7 @@ A Go CLI that converts 31-sample ProTracker MOD, 4-channel 15-sample SoundTracke
 - LMMS schema 1.2 `.mmp` output with external 16-bit PCM WAV samples.
 - Notes, tempo automation, sample loops, volume and pan automation, pitch effects (including arpeggio, portamento with glissando, vibrato/tremolo waveforms, and finetune), sample offsets, retrigger, and note delay.
 - Deterministic handling of dual-nibble volume slides and multiple jump effects; warnings are emitted only for unsupported effects and out-of-range data.
+- Deterministic `E0x` LED-filter emulation and `EFx` invert-loop snapshots as external sample variants, plus loop-preserving `9xx` offsets.
 - `inspect` and `plan` debugging commands.
 - Deterministic XML and atomic output writes.
 - Stable diagnostic codes and exit codes.
@@ -55,6 +56,7 @@ Limitations:
 - Output is `.mmp` schema 1.2 only: no `.mmpz`, no schema 1.3, and no embedded samples.
 - `convert` accepts one or more positional input files (for example a shell-expanded glob), but directory scanning, recursive traversal, output-directory batch mode, parallel jobs, watch mode, and dry-run are not supported.
 - Unsupported effects and out-of-range values are reported as diagnostics; implemented MOD effects (glissando, vibrato/tremolo waveforms, dual-nibble volume slides, and multiple jumps on a row) are applied without those warnings.
+- `E0x` filter and `EFx` invert-loop emulation use sample variants sampled at note triggers (3275 Hz low-pass; invert-loop mutations are snapshotted per note): sustained notes are not retroactively filtered or mutated until the next note. `9xx` offsets inside a loop preserve playback by concatenating the remaining tail and the loop region.
 
 ## CLI Usage
 

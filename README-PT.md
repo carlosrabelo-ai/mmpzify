@@ -8,6 +8,7 @@ Uma CLI em Go que converte arquivos ProTracker MOD de 31 samples, SoundTracker M
 - Saída LMMS `.mmp` schema 1.2 com samples WAV PCM externos de 16 bits.
 - Notas, automação de tempo, loops de sample, automação de volume e pan, efeitos de pitch (incluindo arpeggio, portamento com glissando, waveforms de vibrato/tremolo e finetune), offsets de sample, retrigger e atraso de nota.
 - Tratamento determinístico de slides de volume com dois nibbles e múltiplos efeitos de jump; avisos são emitidos apenas para efeitos não suportados e dados fora de faixa.
+- Emulação determinística do filtro `E0x` e snapshots de invert-loop `EFx` como variantes externas de sample, além de offsets `9xx` que preservam o loop.
 - Comandos de depuração `inspect` e `plan`.
 - XML determinístico e gravação atômica da saída.
 - Códigos de diagnóstico e códigos de saída estáveis.
@@ -55,6 +56,7 @@ Limitações:
 - A saída é somente `.mmp` schema 1.2: sem `.mmpz`, sem schema 1.3 e sem samples embutidos.
 - O `convert` aceita um ou mais arquivos de entrada posicionais (por exemplo, um glob expandido pelo shell), mas varredura de diretórios, travessia recursiva, modo batch com diretório de saída, jobs paralelos, watch mode e dry-run não são suportados.
 - Efeitos não suportados e valores fora de faixa são reportados como diagnósticos; efeitos MOD implementados (glissando, waveforms de vibrato/tremolo, slides de volume com dois nibbles e múltiplos jumps em uma linha) são aplicados sem esses avisos.
+- A emulação do filtro `E0x` e do invert-loop `EFx` usa variantes de sample amostradas no gatilho da nota (low-pass de 3275 Hz; mutações de invert-loop são fotografadas por nota): notas sustentadas não são filtradas ou mutadas retroativamente até a próxima nota. Offsets `9xx` dentro de um loop preservam a reprodução concatenando a cauda restante e a região de loop.
 
 ## Uso da CLI
 
